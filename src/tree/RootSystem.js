@@ -5,7 +5,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const MAIN_ROOTS = 22;
 
 /**
- * No taproot: a shallow mat 2–4 m deep that spreads 30+ m from the trunk.
+ * No taproot: a shallow mat, mostly within ~1 m of the surface, that spreads 30+ m from the trunk.
  * Main roots radiate from the base and fork recursively (two levels).
  */
 export class RootSystem {
@@ -38,7 +38,7 @@ export class RootSystem {
     for (let i = 0; i < steps; i++) {
       d.applyAxisAngle(UP, (rng() - 0.5) * 0.5);
       p.addScaledVector(d, len / steps);
-      p.y = -0.4 - rng() * 2.4 * Math.min(1, (i + 1) / 2);
+      p.y = -0.3 - rng() * 0.9 * Math.min(1, (i + 1) / 2); // most roots lie within ~1 m of the surface
       pts.push(p.clone());
     }
     const curve = new THREE.CatmullRomCurve3(pts);

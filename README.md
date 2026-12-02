@@ -126,6 +126,18 @@ About 0.32 M triangles and ~100 draw calls per frame. Things that keep it fast:
 - The 3D canvas is exposed as an image whose description names what it shows and the current mode. Mode changes are announced politely to screen readers.
 - Animal photos have alt text. Camera following is replaced by a fixed shot when "reduce motion" is set.
 
+## Fact sources
+
+The educational text was checked in December 2026 against:
+- **NPS Sequoia & Kings Canyon:** General Sherman Tree, giant sequoias and fire, KNP Complex Fire and 2020–21 sequoia mortality pages (nps.gov/seki).
+- **USFS:** *Silvics of North America* (giant sequoia) and the Fire Effects Information System species review.
+- **Hartesveldt et al. 1975**, *The Giant Sequoia of the Sierra Nevada* (NPS).
+- **Swetnam et al. 2009**, *Fire Ecology* 5(3).
+- **CAL FIRE / InciWeb:** fire causes and acreage.
+- **IUCN Red List:** Endangered, assessed 2013.
+
+Where sources disagree (bark thickness, number of groves, tallest tree), the text uses ranges or the more cautious figure. The General Sherman naming story is marked as park tradition.
+
 ## Credits and licences
 
 - Animal photos in the Seasons & wildlife panel (`public/images/`), all from Wikimedia Commons: Douglas squirrel by Toffel (public domain); white-headed woodpecker by Adam Jackson (CC0); *Phymatodes nitidus* by Junkyardsparkle (CC0); common raven by Mykola Swarnyk ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each credit is also shown under its photo.

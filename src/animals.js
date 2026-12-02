@@ -550,7 +550,7 @@ export class Beetle extends THREE.Group {
         const seam = Math.cos(a) > 0 && Math.abs(Math.sin(a)) < 0.06 ? 0.4 : 1;
         const side = Math.sin(a);
         const band = (c, w) => smoothstep(w, w * 0.4, Math.abs(t - c - side * 0.03)) * (Math.cos(a) > -0.2 ? 1 : 0);
-        let c = mixRGB([0.03, 0.025, 0.028], BEETLE_RED_BROWN, smoothstep(0.8, 0.92, t));
+        let c = mixRGB([0.03, 0.025, 0.028], BEETLE_RED_BROWN, smoothstep(0.45, 0.75, t)); // wing covers reddish at the base (front), dark toward the tip
         c = mixRGB(c, 0.86, Math.max(band(0.62, 0.035), band(0.36, 0.03)));
         return c.map((v) => v * k * seam);
       },

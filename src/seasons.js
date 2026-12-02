@@ -20,7 +20,7 @@ export const SEASONS = {
     foliage: [1.04, 1.1, 0.9], ground: [0.85, 0.86, 0.8],
     particles: { kind: 'pollen', color: 0xe8d27a, count: 1400, fall: 0.12, size: 0.05 },
     title: 'Spring: snowmelt and new growth',
-    text: 'As the snowpack melts, meltwater soaks the shallow roots, and new shoots appear at the branch tips. In late winter and early spring, tiny pollen cones on the branch tips release clouds of yellow pollen.',
+    text: 'As the snowpack melts, meltwater soaks the shallow roots, and new shoots appear at the branch tips. In late winter or spring, tiny pollen cones on the branch tips release clouds of yellow pollen.',
   },
   summer: {
     label: 'Summer', day: 172, snow: 0, wet: 0,
@@ -34,7 +34,7 @@ export const SEASONS = {
     foliage: [1.02, 0.95, 0.84], ground: [1.06, 0.92, 0.8],
     particles: { kind: 'foliage', color: 0xa0622e, count: 900, fall: 0.7, size: 0.09 },
     title: 'Autumn: cones, caches and shedding',
-    text: 'Douglas squirrels are at their busiest, cutting green cones and storing them in caches for winter. Sequoias are evergreen, but older inner foliage browns and drops, adding to the carpet on the forest floor.',
+    text: 'Douglas squirrels are at their busiest, cutting green cones and storing them in caches for winter. Sequoias are evergreen, but older twigs and leaves turn brown and drop off, adding to the carpet on the forest floor.',
   },
   winter: {
     label: 'Winter', day: 355, snow: 1, wet: 0.25,

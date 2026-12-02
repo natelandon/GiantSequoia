@@ -95,12 +95,12 @@ export class MapPanel {
       <p class="eyebrow">${home ? 'You are here' : 'Grove'}</p>
       <h3>${escapeHtml(g.name)}</h3>
       <p class="where">${escapeHtml(g.where)}${g.elev[0] ? ` · ${fmtElev(g.elev)}` : ''}</p>
-      ${home ? '<p><b>This model\'s tree, the General Sherman, grows in this grove.</b></p>' : ''}
+      ${home ? '<p><b>This model\'s tree, the General Sherman, grows in this grove.</b></p><div class="fire-note"><p>The 2021 <b>KNP Complex Fire</b> burned into Giant Forest. Years of prescribed burns kept it mostly low to moderate here, and firefighters wrapped the General Sherman Tree\'s base in fire-resistant material. It survived. (The grove\'s map point sits just outside the mapped perimeter.)</p></div>' : ''}
       ${g.note ? `<p>${escapeHtml(g.note)}</p>` : ''}
       ${g.fires.length
         ? `<div class="fire-note"><p>This grove's reference point lies inside the perimeter of:</p><ul>${fireLines.join('')}</ul>
            <p class="small">Fire inside a perimeter burns unevenly: some parts of a grove can be untouched while others burn severely.</p></div>`
-        : '<p class="small">Not inside the 2020–21 fire perimeters shown here.</p>'}`;
+        : home ? '' : '<p class="small">Its map point is not inside the 2020–21 fire perimeters shown here.</p>'}`;
     if (zoom) {
       const w = Math.min(EXTENTS.south[2], 360), h = w * (EXTENTS.south[3] / EXTENTS.south[2]);
       this.#zoomTo([g.x - w / 2, g.y - h / 2, w, h]);
