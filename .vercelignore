@@ -1,0 +1,8 @@
+# The CLI uploads the working tree and ignores .gitignore; keep local tooling out.
+.claude/
+.agents/
+skills-lock.json
+node_modules/
+dist/
+.DS_Store
+.env*
