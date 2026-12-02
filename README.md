@@ -2,6 +2,29 @@
 
 A three.js teaching model of a giant sequoia (*Sequoiadendron giganteum*), based on the General Sherman Tree.
 
+**Live site:** [giant-sequoia.vercel.app](https://giant-sequoia.vercel.app)
+
+## Screenshots
+
+[![The full tree at real scale beside a person, a school bus and a height ruler, with numbered tour markers](docs/screenshots/overview.jpg)](https://giant-sequoia.vercel.app)
+
+*The tree at real scale (84 m), with size comparisons, numbered tour stops and the age slider.*
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/groundfire.jpg"><img src="docs/screenshots/groundfire.jpg" alt="A low ground fire creeping around the base of the tree while the crown stays green"></a><br><sub><b>Natural ground fire:</b> low flames char the trunk base and never reach the crown</sub></td>
+    <td width="50%"><a href="docs/screenshots/megafire.jpg"><img src="docs/screenshots/megafire.jpg" alt="A megafire with tall flames and smoke reaching the scorched crown, next to a comparison table"></a><br><sub><b>Modern megafire:</b> ladder fuels carry the flames into the crown</sub></td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/winter-night.jpg"><img src="docs/screenshots/winter-night.jpg" alt="The grove at 9 pm in winter, with snow on the ground and trees, stars, and the wildlife panel"></a><br><sub><b>Seasons and wildlife:</b> a winter night, with the animals that live in the grove</sub></td>
+    <td><a href="docs/screenshots/map.jpg"><img src="docs/screenshots/map.jpg" alt="Map of the southern sequoia groves with the KNP Complex, Castle and Windy fire perimeters and a star at Giant Forest"></a><br><sub><b>Grove map:</b> all 81 groves and the 2020–21 fire perimeters</sub></td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/rings.jpg"><img src="docs/screenshots/rings.jpg" alt="Increment-core strip of tree rings with 1580 selected as a very narrow drought ring"></a><br><sub><b>Tree rings:</b> real NOAA data, here the 1580 drought ring</sub></td>
+    <td><a href="docs/screenshots/tour.jpg"><img src="docs/screenshots/tour.jpg" alt="Guided tour stop 2, Armor Made of Bark, explaining bark thickness and fire resistance"></a><br><sub><b>Guided tour:</b> 10 stops, from bark and fire to roots and age</sub></td>
+  </tr>
+</table>
+
 ## Run it
 
 ```sh
