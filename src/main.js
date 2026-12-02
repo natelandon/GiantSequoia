@@ -103,10 +103,11 @@ const ringsPanel = modes.register(new RingsPanel({ cookie, renderer, camera, dir
 const livingPanel = modes.register(new LivingPanel({ seasons, wildlife, director, modes }));
 const mapPanel = modes.register(new MapPanel({ modes }));
 tour.setLinks([
-  { id: 'info-fire', key: 'fire', open: (scenario) => modes.open('fire', { scenario }) },
-  { id: 'info-rings', key: 'rings', open: () => modes.open('rings') },
-  { id: 'info-living', key: 'living', open: () => modes.open('living') },
-  { id: 'info-map', key: 'map', open: () => modes.open('map') },
+  // Detours from a tour stop come back to that stop when closed.
+  { id: 'info-fire', key: 'fire', open: (scenario) => modes.open('fire', { scenario }, { returnTo: true }) },
+  { id: 'info-rings', key: 'rings', open: () => modes.open('rings', undefined, { returnTo: true }) },
+  { id: 'info-living', key: 'living', open: () => modes.open('living', undefined, { returnTo: true }) },
+  { id: 'info-map', key: 'map', open: () => modes.open('map', undefined, { returnTo: true }) },
 ]);
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => director.flyToView(b.dataset.view));
 
@@ -118,6 +119,16 @@ const describeScene = (announce) => {
   description.set(active ? `${active.describe()} ${SceneDescription.OVERVIEW}` : SceneDescription.OVERVIEW, { announce });
 };
 modes.onChange(() => describeScene(true));
+// A panel opened from a tour stop says where closing it will take you.
+for (const b of document.querySelectorAll('[id$="-close"]')) b.dataset.label = b.getAttribute('aria-label');
+modes.onChange((active) => {
+  const btn = active && document.getElementById(`${active}-close`);
+  if (!btn) return;
+  const back = modes.returnsTo === 'tour';
+  btn.textContent = back ? '← Back to tour' : '×';
+  btn.classList.toggle('back', back);
+  btn.setAttribute('aria-label', back ? 'Close and return to your tour stop' : btn.dataset.label);
+});
 setInterval(() => describeScene(false), 1500); // keep the label current without spamming announcements
 
 // ---------- Share links ----------

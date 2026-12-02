@@ -50,6 +50,11 @@ export class TourPanel {
     this.links = links; // [{ id, key, open(stop) }]
   }
 
+  /** Where the visitor is, so the tour can be resumed after a detour. */
+  snapshot() {
+    return { stop: this.#current };
+  }
+
   enter({ stop = 0 } = {}) {
     this.show(stop);
   }

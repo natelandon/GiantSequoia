@@ -200,7 +200,7 @@ body.rings-mode .timeline, body.rings-mode #markers, body.rings-mode #info, body
 .seg4 button[aria-selected='true'] { background: var(--accent); color: #1d140c; }
 .time-row { display: flex; gap: 10px; align-items: center; }
 .time-row > button { width: 38px; height: 34px; flex: none; }
-.time-row output { width: 70px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.time-row output { width: 80px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .time-row input { width: 100%; accent-color: var(--accent); margin: 0; }
 .time-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
 .animals { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 8px; }
@@ -285,3 +285,6 @@ body.map-mode .timeline, body.map-mode #markers, body.map-mode #info, body.map-m
 .loading-ring { width: 46px; height: 46px; margin: 0 auto 14px; border-radius: 50%; border: 3px solid rgba(243, 234, 216, 0.2); border-top-color: var(--accent); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .loading-ring { animation-duration: 3s; } }
+
+/* Close button that returns to the tour ("← Back to tour") */
+.card .close.back { width: auto; padding: 0 12px; font-size: 13px; font-weight: 600; background: var(--accent); color: #1d140c; border-color: transparent; }
