@@ -288,3 +288,5 @@ body.map-mode .timeline, body.map-mode #markers, body.map-mode #info, body.map-m
 
 /* Close button that returns to the tour ("← Back to tour") */
 .card .close.back { width: auto; padding: 0 12px; font-size: 13px; font-weight: 600; background: var(--accent); color: #1d140c; border-color: transparent; }
+/* The wide "Back to tour" button needs its own row: push the panel's content below it. */
+.card:has(> .close.back) { padding-top: 52px; }
