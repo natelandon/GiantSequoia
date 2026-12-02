@@ -1,0 +1,893 @@
+[
+ {
+  "name": "Placer County Big Trees Grove",
+  "where": "Tahoe National Forest; Placer County",
+  "lat": 39.0583,
+  "lon": -120.575,
+  "elev": [
+   1700,
+   1700
+  ],
+  "note": "The northernmost grove, with only six trees, the largest being 3.66 m in diameter. The grove is also the furthest removed from all other giant sequoia groves. Part of the American River watershed."
+ },
+ {
+  "name": "North Calaveras Grove",
+  "where": "Calaveras Big Trees State Park; Calaveras County",
+  "lat": 38.2833,
+  "lon": -120.3,
+  "elev": [
+   1425,
+   1480
+  ],
+  "note": "The first giant sequoia grove to be visited by Europeans (1833), as well as the first to be documented (1852). Part of the Calaveras River watershed."
+ },
+ {
+  "name": "South Calaveras Grove",
+  "where": "Calaveras Big Trees State Park; Tuolumne County",
+  "lat": 38.25,
+  "lon": -120.2333,
+  "elev": [
+   1390,
+   1500
+  ],
+  "note": "The lowest average elevation of any giant sequoia grove. Includes the Louis Agassiz tree, one of the largest giant sequoias in the world. Part of the Stanislaus River watershed."
+ },
+ {
+  "name": "Tuolumne Grove",
+  "where": "Yosemite National Park; Tuolumne County",
+  "lat": 37.7667,
+  "lon": -119.8,
+  "elev": [
+   1700,
+   1800
+  ],
+  "note": "The grove features about six visible giant sequoias amongst a dense understory of dogwood. Includes the \"Dead Giant\", a fallen giant sequoia with a stagecoach-sized tunnel cut through it. Part of the Tuolumne River watershed."
+ },
+ {
+  "name": "Merced Grove",
+  "where": "Yosemite National Park; Mariposa County",
+  "lat": 37.75,
+  "lon": -119.8333,
+  "elev": [
+   1700,
+   1800
+  ],
+  "note": "The grove features about 20 large trees. Part of the Merced River watershed."
+ },
+ {
+  "name": "Mariposa Grove",
+  "where": "Yosemite National Park; Mariposa County",
+  "lat": 37.5167,
+  "lon": -119.6,
+  "elev": [
+   1750,
+   2050
+  ],
+  "note": "Includes the 'Grizzly Giant' and many other famous trees. Part of the Merced River watershed."
+ },
+ {
+  "name": "Nelder Grove",
+  "where": "Sierra National Forest; Madera County",
+  "lat": 37.4333,
+  "lon": -119.5833,
+  "elev": [
+   1600,
+   1700
+  ],
+  "note": "Three units, partially logged; site of the Shadow of the Giants National Recreation Trail. This grove was heavily impacted by the Railroad Fire in 2017. Part of the Fresno River watershed."
+ },
+ {
+  "name": "McKinley Grove",
+  "where": "Sierra National Forest; Fresno County",
+  "lat": 37.0167,
+  "lon": -119.1,
+  "elev": [
+   1900,
+   1950
+  ],
+  "note": "The grove features between 150 and 200 large trees."
+ },
+ {
+  "name": "Converse Basin Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.8,
+  "lon": -118.9667,
+  "elev": [
+   1800,
+   2000
+  ],
+  "note": "The grove was the second-largest giant sequoia grove before being heavily logged in the 1890s. Despite this, nearly 100 widely scattered old-growth trees remain and has experienced significant regrowth. The grove is also the home of the Boole Tree, the 6th largest giant sequoia in the world. It is also the home of the Chicago Stump, the remnant of what was once the General Noble tree which was the"
+ },
+ {
+  "name": "Indian Basin Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.8,
+  "lon": -118.9333,
+  "elev": [
+   1800,
+   2000
+  ],
+  "note": "A mid-size grove that was logged between 1901 and 1907. The grove contains many young sequoias approaching diameters of up to 3.05 m."
+ },
+ {
+  "name": "Lockwood Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.8,
+  "lon": -118.8667,
+  "elev": [
+   1700,
+   1800
+  ],
+  "note": "Part of the Evans Complex. The grove was heavily impacted by the Rough Fire in 2015, which killed 14 trees with diameters of at least 1.22 m."
+ },
+ {
+  "name": "Monarch Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7917,
+  "lon": -118.7792,
+  "elev": [
+   1600,
+   1900
+  ],
+  "note": "Immediately north of the Agnew Grove, near Monarch Wilderness boundary. On Forest Service GSNM map. Despite its close proximity to Agnew Grove, this grove was not significantly impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Agnew Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7889,
+  "lon": -118.7792,
+  "elev": [
+   1950,
+   2000
+  ],
+  "note": "This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Deer Meadow Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7889,
+  "lon": -118.7792,
+  "elev": [
+   1950,
+   2000
+  ],
+  "note": "This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Cherry Gap Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7778,
+  "lon": -118.9583,
+  "elev": [
+   2070,
+   2070
+  ],
+  "note": "Logged. Located between Converse Basin Grove and General Grant Grove, near McGee Overlook. This grove was significantly impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Evans Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7739,
+  "lon": -118.8191,
+  "elev": [
+   2050,
+   2250
+  ],
+  "note": "Heavily logged before 1920. Part of Evans Grove Complex. This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Abbott Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7667,
+  "lon": -118.9667,
+  "elev": [
+   1900,
+   1900
+  ],
+  "note": "Listed by Rundel and Flint; very small (largely logged); too few trees to qualify as a grove according to Willard."
+ },
+ {
+  "name": "Kennedy Grove",
+  "where": "Giant Sequoia National Monument; Kings Canyon National Park; Sequoia National Forest",
+  "lat": 36.7667,
+  "lon": -118.8222,
+  "elev": [
+   2050,
+   2250
+  ],
+  "note": "Home of 'Ishi Giant'. Part of Evans Complex. This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Little Boulder Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.7528,
+  "lon": -118.8167,
+  "elev": [
+   2000,
+   2000
+  ],
+  "note": "This grove features about 20 large trees scattered along an old logging road. Part of Evans Complex. This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Bearskin Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.75,
+  "lon": -118.9111,
+  "elev": [
+   1850,
+   1900
+  ],
+  "note": "The grove was the first to be affected by the clearcutting of giant sequoia groves by U.S. Forest Service in the 1980s. Features many large giant sequoias along road 13S98A, which runs through the heart of the grove."
+ },
+ {
+  "name": "Boulder Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.75,
+  "lon": -118.8167,
+  "elev": [
+   2050,
+   2050
+  ],
+  "note": "Part of Evans Complex. This grove was heavily impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "General Grant Grove",
+  "where": "Giant Sequoia National Monument; Kings Canyon National Park; Sequoia National Forest",
+  "lat": 36.75,
+  "lon": -118.9667,
+  "elev": [
+   1750,
+   2000
+  ],
+  "note": "Includes the General Grant Tree. This grove was significantly impacted by the Rough Fire in 2015."
+ },
+ {
+  "name": "Landslide Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.75,
+  "lon": -118.8639,
+  "elev": [
+   2050,
+   2250
+  ],
+  "note": ""
+ },
+ {
+  "name": "Sequoia Creek Grove",
+  "where": "Kings Canyon National Park",
+  "lat": 36.7306,
+  "lon": -118.9722,
+  "elev": [
+   1850,
+   1850
+  ],
+  "note": ""
+ },
+ {
+  "name": "Big Stump Grove",
+  "where": "Giant Sequoia National Monument; Kings Canyon National Park; Sequoia National Forest",
+  "lat": 36.7167,
+  "lon": -118.9667,
+  "elev": [
+   1850,
+   1850
+  ],
+  "note": "Includes the Burnt Monarch, the remains of which are larger than any living tree."
+ },
+ {
+  "name": "Redwood Mountain Grove",
+  "where": "Giant Sequoia National Monument; Kings Canyon National Park; Sequoia National Forest",
+  "lat": 36.6939,
+  "lon": -118.9189,
+  "elev": [
+   1960,
+   1960
+  ],
+  "note": "The largest grove, 1240 hectares (3100 acres), with 15,800 sequoias  or more in diameter at the base. Home of the Roosevelt and Hart Trees, the 22nd and 25th largest giant sequoias in the world, respectively. This grove was heavily impacted by the KNP Complex Fire in 2021."
+ },
+ {
+  "name": "Big Baldy South Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.661,
+  "lon": -118.9013,
+  "elev": [
+   1722,
+   1722
+  ],
+  "note": ""
+ },
+ {
+  "name": "Lost Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.6511,
+  "lon": -118.8275,
+  "elev": [
+   2030,
+   2030
+  ],
+  "note": "Contains no exceptionally large trees, but one giant sequoia has a ground perimeter of 31.88 m, one of the largest of any giant sequoia."
+ },
+ {
+  "name": "Muir Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.6314,
+  "lon": -118.8361,
+  "elev": [
+   1918,
+   1918
+  ],
+  "note": "A dense collection of giant sequoias at the end of a  trail. Home of 'Dalton', the 36th largest giant sequoia in the world."
+ },
+ {
+  "name": "Skagway Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.6167,
+  "lon": -118.8486,
+  "elev": [
+   1820,
+   1820
+  ],
+  "note": ""
+ },
+ {
+  "name": "Pine Ridge Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.6199,
+  "lon": -118.8614,
+  "elev": [
+   1523,
+   1523
+  ],
+  "note": ""
+ },
+ {
+  "name": "Suwanee Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.5892,
+  "lon": -118.7981,
+  "elev": [
+   1880,
+   1880
+  ],
+  "note": "A 28.3 hectare (70 acre) grove. This grove was heavily impacted by the KNP Complex Fire in 2021."
+ },
+ {
+  "name": "Giant Forest",
+  "where": "Sequoia National Park",
+  "lat": 36.5625,
+  "lon": -118.7514,
+  "elev": [
+   2130,
+   2130
+  ],
+  "note": "This grove contains half of the ten largest trees by volume, including the largest, General Sherman Tree, and 8,400 others at least 0.3 m in diameter."
+ },
+ {
+  "name": "Granite Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.5384,
+  "lon": -118.6275,
+  "elev": [
+   1921,
+   1921
+  ],
+  "note": "An exceptionally small grove located along Granite Creek."
+ },
+ {
+  "name": "Redwood Meadow Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.5297,
+  "lon": -118.6439,
+  "elev": [
+   1690,
+   1690
+  ],
+  "note": ""
+ },
+ {
+  "name": "Little Redwood Meadow Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.5126,
+  "lon": -118.6143,
+  "elev": [
+   2369,
+   2369
+  ],
+  "note": "Located southeast of Redwood Meadow Grove."
+ },
+ {
+  "name": "Castle Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.5197,
+  "lon": -118.685,
+  "elev": [
+   1610,
+   1610
+  ],
+  "note": "A 345-acre grove of widely scattered sequoias."
+ },
+ {
+  "name": "Douglass Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4783,
+  "lon": -118.7227,
+  "elev": [
+   1967,
+   1967
+  ],
+  "note": "An exceptionally small grove west of Paradise Peak and north of Oriole Lake Grove."
+ },
+ {
+  "name": "Atwell Mill Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4658,
+  "lon": -118.6806,
+  "elev": [
+   2100,
+   2100
+  ],
+  "note": "The grove reaches the highest elevation of any sequoia grove, 2560 m, and contains four trees that are among the largest giant sequoias in the world: Diamond, AD, Dean and Arm."
+ },
+ {
+  "name": "East Fork Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4459,
+  "lon": -118.6634,
+  "elev": [
+   null,
+   null
+  ],
+  "note": "A large, unlogged giant sequoia grove home to many widely dispersed giant sequoias. Located immediately southeast of Atwell Mill Grove and Atwell Mill Campground, along the northern slopes of Hengst Peak."
+ },
+ {
+  "name": "Oriole Lake Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4689,
+  "lon": -118.7267,
+  "elev": [
+   2030,
+   2030
+  ],
+  "note": "Located northeast of Oriole Lake."
+ },
+ {
+  "name": "New Oriole Lake Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4511,
+  "lon": -118.7362,
+  "elev": [
+   1743,
+   1743
+  ],
+  "note": "Located south of Oriole Lake. This grove was heavily impacted by the KNP Complex Fire in 2021."
+ },
+ {
+  "name": "Eden Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4094,
+  "lon": -118.7319,
+  "elev": [
+   1720,
+   1720
+  ],
+  "note": "A 350 hectare (865 acre) grove with many large, widely scattered trees."
+ },
+ {
+  "name": "Lower Horse Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4194,
+  "lon": -118.7048,
+  "elev": [
+   1644,
+   1644
+  ],
+  "note": "A small grove located downstream of both Horse Creek and Cahoon Creek groves."
+ },
+ {
+  "name": "Horse Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.4172,
+  "lon": -118.6936,
+  "elev": [
+   1840,
+   1840
+  ],
+  "note": "A (36.4 hectare (90 acre) grove containing approximately 70 trees more than 3 m in diameter."
+ },
+ {
+  "name": "Cahoon Creek Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.411,
+  "lon": -118.7022,
+  "elev": [
+   1834,
+   1834
+  ],
+  "note": ""
+ },
+ {
+  "name": "Case Mountain Grove",
+  "where": "Near Three Rivers, California",
+  "lat": 36.405,
+  "lon": -118.7936,
+  "elev": [
+   1750,
+   1750
+  ],
+  "note": "Located in a bowl-shaped valley southeast of Case Mountain. The land is administered by the Bureau of Land Management."
+ },
+ {
+  "name": "Coffeepot Canyon Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3992,
+  "lon": -118.7502,
+  "elev": [
+   1762,
+   1762
+  ],
+  "note": "Located west of Eden Creek Grove."
+ },
+ {
+  "name": "Surprise Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3772,
+  "lon": -118.7658,
+  "elev": [
+   1697,
+   1697
+  ],
+  "note": ""
+ },
+ {
+  "name": "Homers Nose Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3814,
+  "lon": -118.7372,
+  "elev": [
+   2330,
+   2330
+  ],
+  "note": "This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "Board Camp Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3688,
+  "lon": -118.7141,
+  "elev": [
+   2022,
+   2022
+  ],
+  "note": "Located northeast of Cedar Flat Grove, southeast of Homers Nose Grove, and north of South Fork Grove. This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "Cedar Flat Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3578,
+  "lon": -118.7326,
+  "elev": [
+   1504,
+   1504
+  ],
+  "note": "A small grove located at the northern end of Ladybug Trail."
+ },
+ {
+  "name": "South Fork Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3578,
+  "lon": -118.7181,
+  "elev": [
+   1630,
+   1630
+  ],
+  "note": ""
+ },
+ {
+  "name": "Garfield Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3333,
+  "lon": -118.7183,
+  "elev": [
+   2030,
+   2030
+  ],
+  "note": "A 549 hectare (1,356 acre) grove with many large specimens. The lowest elevation at which the giant sequoia is known to grow naturally, 884 m, is located beside the river below this grove. Home of the King Arthur Tree, formerly the 9th largest giant sequoia in the world. King Arthur died in the Castle Fire in 2020, although the grove itself was not heavily impacted. Now also includes the Dillonwoo"
+ },
+ {
+  "name": "Forgotten Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3328,
+  "lon": -118.7653,
+  "elev": [
+   1916,
+   1916
+  ],
+  "note": "A \"grove\" consisting of only two sequoias, the medium-sized 'Upper' sequoia and the larger 'Lower' sequoia. Discovered in the 1990s, although the existence of a rough trail indicates that previous park officials knew of them. This grove was heavily impacted by the Castle Fire in 2020, and the 'Upper' sequoia may be either dead or moribund."
+ },
+ {
+  "name": "Devil's Canyon Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3201,
+  "lon": -118.768,
+  "elev": [
+   2004,
+   2004
+  ],
+  "note": "Located north of Dennison Grove and west of Dennison Mountain in the southwestern corner of Sequoia National Park."
+ },
+ {
+  "name": "Dennison Grove",
+  "where": "Sequoia National Park",
+  "lat": 36.3132,
+  "lon": -118.763,
+  "elev": [
+   1966,
+   1966
+  ],
+  "note": "Located on the southwestern slope of Dennison Mountain in southeastern Sequoia National Park."
+ },
+ {
+  "name": "Dillonwood Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest; Sequoia National Park",
+  "lat": 36.3036,
+  "lon": -118.7097,
+  "elev": [
+   1837,
+   1837
+  ],
+  "note": "Located at the southernmost point of Sequoia National Park. This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "Upper Tule Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.2766,
+  "lon": -118.6742,
+  "elev": [
+   2400,
+   2400
+  ],
+  "note": "The highest average elevation of any giant sequoia grove, located immediately east of Moses Mountain. Included on Forest Service GSNM map."
+ },
+ {
+  "name": "Middle Tule Grove",
+  "where": "Sequoia National Forest; Sequoia National Forest",
+  "lat": 36.2686,
+  "lon": -118.6627,
+  "elev": [
+   2062,
+   2062
+  ],
+  "note": ""
+ },
+ {
+  "name": "Maggie Mountain Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.2613,
+  "lon": -118.6404,
+  "elev": [
+   2234,
+   2234
+  ],
+  "note": "A small, inaccessible grove located in a ravine just west of Maggie Mountain."
+ },
+ {
+  "name": "Silver Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.2414,
+  "lon": -118.6483,
+  "elev": [
+   1650,
+   1650
+  ],
+  "note": ""
+ },
+ {
+  "name": "Mountain Home Grove",
+  "where": "Balch County Park; Mountain Home Demonstration State Forest; Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.24,
+  "lon": -118.6717,
+  "elev": [
+   1970,
+   1970
+  ],
+  "note": "Home of the Genesis Tree, the 7th largest giant sequoia in the world. This grove also contains the smaller Middle Tule Grove in the Sequoia National Forest. This grove was heavily impacted by the Pier Fire in 2017 and the Castle Fire in 2020."
+ },
+ {
+  "name": "Burro Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.2253,
+  "lon": -118.6439,
+  "elev": [
+   1550,
+   1550
+  ],
+  "note": ""
+ },
+ {
+  "name": "Wishon Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.2177,
+  "lon": -118.6491,
+  "elev": [
+   1393,
+   1393
+  ],
+  "note": "Located south of Silver Creek Grove. Included on Forest Service GSNM map."
+ },
+ {
+  "name": "Alder Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest; Private land",
+  "lat": 36.1856,
+  "lon": -118.6281,
+  "elev": [
+   2120,
+   2120
+  ],
+  "note": "Also known as Hossack, Pixley, or Ross Creek Grove. Home of the Stagg Tree, the 5th largest giant sequoia in the world. Also home to the now-deceased Waterfall tree, which had the largest ground perimeter of any sequoia. This grove was heavily impacted by the Castle Fire in 2020, leading to Waterfall's death."
+ },
+ {
+  "name": "Freeman Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.1394,
+  "lon": -118.5092,
+  "elev": [
+   1890,
+   1890
+  ],
+  "note": "The easternmost giant sequoia grove. Home of 'Great Goshawk' and 'Bannister', the 29th and 48th largest giant sequoias, respectively. Part of the Kern River watershed. This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "McIntyre Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.1353,
+  "lon": -118.5847,
+  "elev": [
+   1720,
+   1720
+  ],
+  "note": "Part of Belknap Complex. This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "Carr Wilson Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.1255,
+  "lon": -118.6105,
+  "elev": [
+   1512,
+   1512
+  ],
+  "note": "Also known as Bear Creek Grove. Part of Belknap Complex."
+ },
+ {
+  "name": "Wheel Meadow Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.1112,
+  "lon": -118.565,
+  "elev": [
+   2012,
+   2012
+  ],
+  "note": "Part of Belknap Complex. This grove was heavily impacted by the Castle Fire in 2020."
+ },
+ {
+  "name": "Black Mountain Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest; Tule River Reservation; Private land",
+  "lat": 36.1044,
+  "lon": -118.6553,
+  "elev": [
+   1950,
+   1950
+  ],
+  "note": "Heavily logged in 1984, though no mature sequoias were cut. This grove was heavily impacted by the Pier Fire in 2017."
+ },
+ {
+  "name": "Red Hill Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest; Private land",
+  "lat": 36.0714,
+  "lon": -118.6128,
+  "elev": [
+   1960,
+   1960
+  ],
+  "note": "This grove was heavily impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "Peyrone Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest; Tule River Reservation",
+  "lat": 36.0519,
+  "lon": -118.6061,
+  "elev": [
+   1880,
+   1880
+  ],
+  "note": "Medium-sized grove containing more than 100 scattered specimens. This grove was significantly impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "South Peyrone Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 36.0255,
+  "lon": -118.6215,
+  "elev": [
+   1851,
+   1851
+  ],
+  "note": "New discovery by Willard in 1992. Located west of Onion Meadow Peak. This grove was significantly impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "Parker Peak Grove",
+  "where": "Tule River Reservation",
+  "lat": 35.9861,
+  "lon": -118.6561,
+  "elev": [
+   1980,
+   1980
+  ],
+  "note": "Medium-sized grove containing more than 100 scattered specimens."
+ },
+ {
+  "name": "Long Meadow Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 35.9828,
+  "lon": -118.6014,
+  "elev": [
+   2040,
+   2040
+  ],
+  "note": "Site of the \"Trail of 100 Giants\", a popular loop trail that winds through the heart of the grove. Home of 'Red Chief', the 40th largest giant sequoia in the world. Part of the Kern River watershed. This grove was heavily impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "Cunningham Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 35.9822,
+  "lon": -118.5683,
+  "elev": [
+   1870,
+   1870
+  ],
+  "note": "Part of the Kern River watershed."
+ },
+ {
+  "name": "Starvation Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 35.9342,
+  "lon": -118.6239,
+  "elev": [
+   1730,
+   1730
+  ],
+  "note": "A small, inaccessible giant sequoia grove. Part of the Starvation Creek Complex and the Deer Creek watershed. This grove was heavily impacted by the Windy Fire in 2021, and only four out of an estimated 122 trees survived."
+ },
+ {
+  "name": "Powderhorn Grove",
+  "where": "Sequoia National Forest; Giant Sequoia National Monument",
+  "lat": 35.9315,
+  "lon": -118.6038,
+  "elev": [
+   2022,
+   2022
+  ],
+  "note": "A small giant sequoia grove. Part of the Starvation Creek Complex and the Kern River watershed. This grove was heavily impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "Packsaddle Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 35.9239,
+  "lon": -118.5928,
+  "elev": [
+   2060,
+   2060
+  ],
+  "note": "A grove of about 300 large but scattered trees, including the now-deceased 'Packsaddle Giant', formerly the 33rd largest giant sequoia measuring over 6.7 m in diameter and 85.34 m tall. Part of the Kern River watershed. This grove was heavily impacted by the Windy Fire in 2021."
+ },
+ {
+  "name": "Deer Creek Grove",
+  "where": "Giant Sequoia National Monument; Sequoia National Forest",
+  "lat": 35.8719,
+  "lon": -118.6033,
+  "elev": [
+   1800,
+   1800
+  ],
+  "note": "The grove is southernmost giant sequoia grove and is home to a small collection of 31 widely dispersed giant sequoias. Part of the Deer Creek watershed. This grove was heavily impacted by the Windy Fire in 2021."
+ }
+]

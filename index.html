@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Giant Sequoia · An Interactive Field Guide</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="scene"></div>
+    <div id="loading" role="status" aria-live="polite" aria-busy="true">
+      <div class="loading-card">
+        <div class="loading-ring" aria-hidden="true"></div>
+        <p>Growing the grove…</p>
+      </div>
+    </div>
+    <div id="markers" aria-label="Points of interest"></div>
+    <p id="scene-live" class="visually-hidden" aria-live="polite"></p>
+
+    <header class="card title-card">
+      <p class="eyebrow">Interactive field guide</p>
+      <h1>The Giant Sequoia</h1>
+      <p class="latin">Sequoiadendron giganteum</p>
+      <p class="lede">Earth's most massive tree. Drag to orbit, scroll to zoom, and click the numbered markers to explore.</p>
+      <button id="start-tour" class="primary">Start the guided tour →</button>
+    </header>
+
+    <nav class="card toolbar" aria-label="View options">
+      <div class="group">
+        <span class="group-label">Compare size</span>
+        <label><input type="checkbox" id="t-person" checked /> Person (1.8 m)</label>
+        <label><input type="checkbox" id="t-bus" checked /> School bus (12 m)</label>
+        <label><input type="checkbox" id="t-ruler" checked /> Height ruler</label>
+      </div>
+      <div class="group">
+        <span class="group-label">Look closer</span>
+        <label><input type="checkbox" id="t-roots" /> Show root system</label>
+        <label><input type="checkbox" id="t-fx" checked /> Cinematic lighting</label>
+      </div>
+      <div class="group">
+        <span class="group-label">Fire ecology</span>
+        <button id="open-fire" class="primary">Compare two kinds of fire</button>
+      </div>
+      <div class="group">
+        <span class="group-label">Living forest</span>
+        <button id="open-living" class="primary">Seasons &amp; wildlife</button>
+      </div>
+      <div class="group">
+        <span class="group-label">Where they grow</span>
+        <button id="open-map" class="primary">Map of the groves</button>
+      </div>
+      <div class="group">
+        <span class="group-label">Tree rings</span>
+        <button id="open-rings" class="primary">Read 2,200 years of rings</button>
+      </div>
+      <div class="group">
+        <span class="group-label">Camera</span>
+        <div class="btn-row">
+          <button data-view="overview">Overview</button>
+          <button data-view="lookup">Look up</button>
+          <button data-view="crown">Crown</button>
+        </div>
+      </div>
+    </nav>
+
+    <aside id="info" class="card info" hidden aria-live="polite">
+      <button class="close" id="info-close" aria-label="Close">×</button>
+      <p class="eyebrow" id="info-count"></p>
+      <h2 id="info-title"></h2>
+      <p class="sub" id="info-sub"></p>
+      <div id="info-body"></div>
+      <dl id="info-stats" class="stats"></dl>
+      <div class="dyk"><strong>Did you know?</strong> <span id="info-dyk"></span></div>
+      <button id="info-fire" class="primary watch" hidden>Watch it happen →</button>
+      <button id="info-rings" class="primary watch" hidden>Read the real tree rings →</button>
+      <button id="info-living" class="primary watch" hidden>See the grove through the seasons →</button>
+      <button id="info-map" class="primary watch" hidden>See all the groves on a map →</button>
+      <div class="nav-row">
+        <button id="prev">← Previous</button>
+        <button id="next" class="primary">Next →</button>
+      </div>
+    </aside>
+
+    <aside id="fire" class="card fire" hidden aria-live="polite">
+      <button class="close" id="fire-close" aria-label="Close fire comparison">×</button>
+      <p class="eyebrow">Fire ecology</p>
+      <h2>Two kinds of fire</h2>
+      <div class="seg" role="tablist" aria-label="Fire scenario">
+        <button role="tab" data-scn="ground" aria-selected="true">Natural ground fire</button>
+        <button role="tab" data-scn="mega" aria-selected="false">Modern megafire</button>
+      </div>
+      <p class="phase-count" id="fire-count"></p>
+      <h3 id="fire-title"></h3>
+      <p id="fire-text"></p>
+      <div class="scrub">
+        <button id="fire-play" aria-label="Pause">❚❚</button>
+        <div class="track">
+          <input type="range" id="fire-t" min="0" max="1000" value="0" aria-label="Fire timeline" />
+          <div class="ticks" id="fire-ticks"></div>
+        </div>
+      </div>
+      <p class="hint">Each scenario plays from the storm onward. Use the stage labels to jump between stages.</p>
+      <table class="compare" id="fire-compare">
+        <thead><tr><th></th><th data-col="ground">Ground fire</th><th data-col="mega">Megafire</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </aside>
+
+    <aside id="living" class="card living" hidden aria-live="polite">
+      <button class="close" id="living-close" aria-label="Close seasons and wildlife">×</button>
+      <p class="eyebrow">Seasons &amp; wildlife</p>
+      <h2>A year in the grove</h2>
+      <div class="seg seg4" role="tablist" aria-label="Season">
+        <button role="tab" data-season="spring">Spring</button>
+        <button role="tab" data-season="summer">Summer</button>
+        <button role="tab" data-season="autumn">Autumn</button>
+        <button role="tab" data-season="winter">Winter</button>
+      </div>
+      <div class="time-row">
+        <button id="living-play" aria-label="Play a day">▶</button>
+        <div class="track">
+          <input type="range" id="living-time" min="0" max="24" step="0.05" aria-label="Time of day" />
+          <div class="time-ticks"><span>Midnight</span><span>6 am</span><span>Noon</span><span>6 pm</span><span>Midnight</span></div>
+        </div>
+        <output id="living-clock"></output>
+      </div>
+      <h3 id="season-title"></h3>
+      <p id="season-text"></p>
+      <h3 class="who">Who lives here?</h3>
+      <ul class="animals" id="animals"></ul>
+      <p class="hint" id="living-night" hidden>It's night: these animals are active by day and are resting now.</p>
+    </aside>
+
+    <section id="map" class="card map" hidden aria-labelledby="map-title">
+      <button class="close" id="map-close" aria-label="Close map">×</button>
+      <div class="map-wrap" tabindex="-1">
+        <svg id="map-svg" role="img" aria-labelledby="map-title map-stats" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="map-side">
+        <p class="eyebrow">Where they grow</p>
+        <h2 id="map-title">The sequoia groves</h2>
+        <p class="map-lede">Every wild giant sequoia grows in a narrow band of groves on the Sierra Nevada's western slope. Shaded areas are the 2020–21 fires, all started by lightning.</p>
+        <p class="small" id="map-stats"></p>
+        <div class="map-controls">
+          <div class="btn-row"><button id="map-south">Southern groves</button><button id="map-range">Whole range</button></div>
+          <label><input type="checkbox" id="map-fires" checked /> Show 2020–21 fires</label>
+          <label>Find a grove <select id="map-list"></select></label>
+        </div>
+        <div class="legend">
+          <span><i class="lg-grove"></i> Grove</span>
+          <span><i class="lg-burned"></i> Grove inside a fire perimeter</span>
+          <span><i class="lg-home">★</i> This model's grove</span>
+          <span><i class="lg-fire"></i> 2020–21 fire</span>
+          <span><i class="lg-park"></i> National park</span>
+        </div>
+        <div id="map-card" class="map-card" aria-live="polite"></div>
+        <details class="ring-about">
+          <summary>About this map</summary>
+          <p>Groves: Wikipedia, <a href="https://en.wikipedia.org/wiki/List_of_giant_sequoia_groves" target="_blank" rel="noopener">List of giant sequoia groves</a> (CC BY-SA 4.0). Each dot is the grove's reference point, not its full extent.</p>
+          <p>Fires: final perimeters from CAL FIRE FRAP. Perimeters are generalised and can include unburned patches. Parks: National Park Service. Base map: Natural Earth.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="rings" class="card rings" hidden aria-label="Tree-ring explorer">
+      <button class="close" id="rings-close" aria-label="Close tree-ring explorer">×</button>
+      <div class="rings-head">
+        <div>
+          <p class="eyebrow">Read the rings</p>
+          <h2>2,200 years in the wood</h2>
+          <p class="rings-lede">Each ring is one year of growth, pith (when the tree sprouted) on the left, bark (today) on the right. Widths come from real giant sequoia measurements. Drag to move, scroll to zoom, click a ring.</p>
+        </div>
+        <div class="rings-controls">
+          <label>Jump to <select id="rings-jump"></select></label>
+          <div class="btn-row">
+            <button id="rings-zoom-out" aria-label="Zoom out">−</button>
+            <button id="rings-zoom-in" aria-label="Zoom in">+</button>
+            <button id="rings-fit">Whole core</button>
+          </div>
+        </div>
+      </div>
+      <canvas id="rings-strip" tabindex="0" aria-label="Tree-ring core, use left and right arrow keys to move between rings"></canvas>
+      <div class="rings-legend">
+        <span><i class="lg-drought"></i> Very narrow ring (severe drought)</span>
+        <span><i class="lg-fire"></i> Fire scar (Giant Forest record)</span>
+        <span><i class="lg-event"></i> History</span>
+        <span><i class="lg-nodata"></i> Not yet measured (after 2012)</span>
+      </div>
+      <div class="rings-detail">
+        <div class="ring-card" aria-live="polite">
+          <p class="ring-year"><b id="ring-year"></b> <span id="ring-age"></span></p>
+          <p><span class="chip" id="ring-chip"></span> <span id="ring-growth"></span></p>
+          <p id="ring-fire"></p>
+          <p id="ring-event"></p>
+        </div>
+        <details class="ring-about">
+          <summary>About this data</summary>
+          <p>Ring widths follow the <a href="https://doi.org/10.25921/1pfh-mb79" target="_blank" rel="noopener">Sierra Regional Giant Sequoia Composite</a> (ITRDB CA726; Touchan, Hughes, Meko, Brown, Woodhouse &amp; Baisan). It averages trees from 23 groves and was used to reconstruct 2,000 years of Sierra snowpack (<a href="https://doi.org/10.1007/s00382-020-05548-0" target="_blank" rel="noopener">Touchan et al. 2021</a>). The ring pattern is real; scaling it to this trunk is our illustration.</p>
+          <p>Fire years come from fire scars on trees at Moro Rock in the Giant Forest (T.W. Swetnam, IMPD USMR1002; see <a href="https://doi.org/10.4996/fireecology.0503120" target="_blank" rel="noopener">Swetnam et al. 2009</a>). That record covers 1261–1991.</p>
+          <p>Data: NOAA NCEI World Data Service for Paleoclimatology, accessed December 2026. Scientists study living sequoias with pencil-thin cores that don't harm the tree; full cross-sections come from stumps of trees logged in the 1800s.</p>
+        </details>
+      </div>
+    </section>
+
+    <footer class="card timeline">
+      <div class="timeline-head">
+        <div>
+          <span class="eyebrow">Grow the tree</span>
+          <div class="readout"><b id="age-year"></b> · <span id="age-years"></span></div>
+        </div>
+        <div class="dims"><span id="age-height"></span><span id="age-diam"></span></div>
+      </div>
+      <input type="range" id="age" min="1" max="2200" step="1" value="2200" aria-label="Tree age in years" />
+      <p class="event" id="age-event"></p>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
