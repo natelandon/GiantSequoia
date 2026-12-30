@@ -482,7 +482,7 @@ export class Squirrel extends THREE.Group {
     this.head = new SquirrelHead();
     this.add(this.head);
 
-    this.heldCone = new THREE.Mesh(makeConeGeometry('close'), new THREE.MeshStandardMaterial({ color: 0x5f6b2f, roughness: 0.8 }));
+    this.heldCone = new THREE.Mesh(makeConeGeometry('close'), new THREE.MeshStandardMaterial({ color: 0x6b7733, roughness: 0.8, vertexColors: true }));
     this.heldCone.position.set(0, 0.0745, 0.0895); // at the mouth, one paw on each end
     this.heldCone.rotation.order = 'ZYX'; // y turns it about its own length
     this.heldCone.rotation.z = Math.PI / 2; // held sideways, like corn on the cob

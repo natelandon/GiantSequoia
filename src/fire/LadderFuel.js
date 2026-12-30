@@ -1,4 +1,4 @@
-import { makeFirBillboards } from '../environment.js';
+import { makeFirBillboards } from '../firs.js';
 
 /**
  * Young firs and cedars crowding the giant: only present in the megafire

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RING_FIRST_YEAR, RING_LAST_DATA_YEAR, RING_INDEX, RING_SAMPLES, FIRE_YEARS } from './data/rings.js';
 import { makeBarkMaterial } from './tree.js';
-import { mulberry32, clamp } from './util.js';
+import { mulberry32, clamp, paintContext } from './util.js';
 
 // ---------------------------------------------------------------------------
 // Tree-ring model built from real data (see src/data/rings.js for sources).
@@ -87,7 +87,7 @@ export function outline(theta) {
 function drawCookie(size = 2048) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
-  const c = cv.getContext('2d');
+  const c = paintContext(cv);
   const C = size / 2;
   const pxPerM = C / COOKIE_R;
   const rng = mulberry32(77);

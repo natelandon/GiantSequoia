@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { noise3, lerp } from '../util.js';
 import { TREE_HEIGHT, PROFILE, trunkCenter, trunkSurface } from './trunkShape.js';
 
+/** Bark texture repeats around the trunk. */
+export const BARK_REPEATS = 9;
+
 /**
  * Builds the main trunk: a lathe-like grid wrapped around the wandering
  * trunk axis, displaced by `trunkSurface` (buttresses, burls, fire scar),
@@ -32,7 +35,7 @@ export class TrunkBuilder {
         const cx = Math.cos(th), sz = Math.sin(th);
         const { r, scar: s } = trunkSurface(th, y);
         pos.push(c.x + cx * r, y, c.z + sz * r);
-        uv.push((i / radial) * 9, y / 2.6);
+        uv.push((i / radial) * BARK_REPEATS, y / 2.6);
         const tint = 0.9 + 0.1 * noise3(cx * 4, y * 0.3, sz * 4);
         const char = 0.015 + 0.03 * (0.5 + 0.5 * noise3(cx * 9, y * 0.9, sz * 9));
         const k = lerp(tint, char, s);

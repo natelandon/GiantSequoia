@@ -7,9 +7,10 @@ import { $ } from './dom.js';
 export class SceneToggles {
   #suppressed;
 
-  constructor({ scaleObjects, tree, ground, director, onChange }) {
+  constructor({ scaleObjects, tree, ground, forestFloor, director, onChange }) {
     this.tree = tree;
     this.ground = ground;
+    this.forestFloor = forestFloor;
     this.boxes = [['t-person', scaleObjects.person], ['t-bus', scaleObjects.bus], ['t-ruler', scaleObjects.ruler]];
     this.#suppressed = false;
     this.director = director;
@@ -58,6 +59,12 @@ export class SceneToggles {
     this.tree.rootsGroup.visible = on;
     this.ground.material.opacity = on ? 0.28 : 1;
     this.ground.material.depthWrite = !on;
+    if (this.ground.material.transparent !== on) {
+      this.ground.material.transparent = on;
+      this.ground.material.needsUpdate = true;
+    }
+    this.ground.userData.subsoil.visible = on;
+    this.forestFloor.group.visible = !on; // rocks and logs would hide the roots
     this.director.minY = on ? -40 : 0.4;
     this.onChange?.();
   }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { curve1 } from './animals.js';
+import { curve1 } from './animalKit.js';
 import { mergeByMaterial, solid, standard } from './scaleObjects.js';
+import { paintContext } from './util.js';
 
 // ---------------------------------------------------------------------------
 // Conventional (Type C) school bus, 12 m long, 2.4 m wide and 3.3 m tall.
@@ -93,7 +94,7 @@ const STOP = [1700, 0, 230, 230];
 function makeSignTexture() {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = SHEET;
-  const c = canvas.getContext('2d');
+  const c = paintContext(canvas);
   c.fillStyle = PAINT;
   c.fillRect(0, 0, ...SHEET);
   c.textAlign = 'center';

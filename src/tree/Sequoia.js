@@ -3,7 +3,7 @@ import { mulberry32 } from '../util.js';
 import { makeFoliageTextures, makeFoliageMaterial } from '../foliage.js';
 import { TREE_HEIGHT, trunkRadiusAt, heightAtAge, widthFactorAtAge } from './trunkShape.js';
 import { makeBarkMaterial } from './barkMaterial.js';
-import { TrunkBuilder } from './TrunkBuilder.js';
+import { TrunkBuilder, BARK_REPEATS } from './TrunkBuilder.js';
 import { CrownBuilder, buildDeadTop, buildJuvenileCrown } from './CrownBuilder.js';
 import { RootSystem } from './RootSystem.js';
 
@@ -26,8 +26,8 @@ export class Sequoia {
     const low = detail === 'low';
     const rng = mulberry32(2024);
     // Only the main (explorable) tree reacts to the fire simulation.
-    const trunkMat = makeBarkMaterial({ vertexColors: true, burnable: !low });
-    const limbMat = makeBarkMaterial({ weathering: 0.8, burnable: !low });
+    const trunkMat = makeBarkMaterial({ vertexColors: true, burnable: !low, wrap: BARK_REPEATS, relief: 0.13, furrows: 1, rooted: true });
+    const limbMat = makeBarkMaterial({ weathering: 1, burnable: !low, tint: new THREE.Color(0.8, 0.84, 0.86) });
     const rootMat = makeBarkMaterial({ weathering: 0, tint: new THREE.Color(0.8, 0.7, 0.65) });
     const foliageTextures = makeFoliageTextures('sequoia', 3);
     const foliageMaterial = makeFoliageMaterial(foliageTextures, { translucency: 0.85, detail: !low, burnable: !low });

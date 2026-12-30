@@ -8,7 +8,9 @@ import { makeFoliageTextures, makeFoliageMaterial } from '../foliage.js';
 function makeSeedlingGeometry() {
   const cards = [0, 1, 2].map((k) => {
     const g = new THREE.PlaneGeometry(0.6, 0.9, 1, 2).translate(0, 0.45, 0).rotateY((k * Math.PI) / 3);
-    const p = g.attributes.position;
+    const p = g.attributes.position, uv = g.attributes.uv;
+    // In the picture the sprays fan out from v = 0.66 toward v = 0: root them in the ground.
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.2 + 0.6 * uv.getX(i), 0.66 * (1 - uv.getY(i)));
     const col = [], nrm = [];
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i);

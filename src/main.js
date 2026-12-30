@@ -3,7 +3,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createSequoia, REFERENCE_AGE } from './tree.js';
-import { addSkyAndLights, addGround, addForest, addScaleObjects, SUN_DIR } from './environment.js';
+import { addSkyAndLights, addScaleObjects, SUN_DIR } from './environment.js';
+import { addGround } from './ground.js';
+import { FloorLayout } from './floorLayout.js';
+import { ForestFloor } from './forestFloor.js';
+import { addForest } from './firs.js';
 import { foliageUniforms } from './foliage.js';
 import { terrainHeight } from './terrain.js';
 import { createPostFX } from './postfx.js';
@@ -57,7 +61,10 @@ controls.maxPolarAngle = Math.PI * 0.97; // allow looking steeply up the trunk
 
 // ---------- World ----------
 const lights = addSkyAndLights(scene, renderer);
-const ground = addGround(scene);
+const floorLayout = new FloorLayout();
+const ground = addGround(scene, floorLayout);
+const forestFloor = new ForestFloor(floorLayout);
+scene.add(forestFloor.group);
 addForest(scene, renderer);
 const scaleObjects = addScaleObjects(scene);
 const tree = createSequoia();
@@ -88,7 +95,7 @@ wildlife.update(0, simTime); // place animals before any "find" link frames them
 // ---------- Controllers ----------
 const director = new CameraDirector(camera, controls);
 const age = new AgeTimeline({ tree, onChange: markShadowsDirty });
-const toggles = new SceneToggles({ scaleObjects, tree, ground, director, onChange: markShadowsDirty });
+const toggles = new SceneToggles({ scaleObjects, tree, ground, forestFloor, director, onChange: markShadowsDirty });
 const modes = new ModeManager({
   // Fire, rings and seasons all show the mature tree with the roots hidden.
   onBeforeEnter: (mode) => {
@@ -185,6 +192,7 @@ function frame(timestamp) {
   wildlife.setDaylight(seasons.daylight);
   wildlife.update(dt, simTime);
   director.update(dt); // after the animals move, so a followed animal stays centred
+  forestFloor.update(camera);
   fire.update(timer.getElapsed());
   foliageUniforms.uTime.value = timer.getElapsed();
   foliageUniforms.uSunDirView.value.copy(SUN_DIR).transformDirection(camera.matrixWorldInverse);

@@ -100,6 +100,8 @@ The index is a regional average, so scaling it to one trunk is illustrative: "a 
 
 - **Bark**: a CC0 *Metasequoia* (dawn redwood) bark scan, with colour, normal, roughness and AO maps. A shader regrades it to giant sequoia's cinnamon-orange and adds grey weathered patches on the ridges.
 - **Foliage**: alpha-tested cards using a generated texture of drooping, scale-leaved sprays. A shader adds light shining through backlit leaves and wind sway, and the leaves cast leaf-shaped shadows.
+- **Forest floor**: a painted litter of sequoia needles, sprigs and twigs over a CC0 bare-soil scan, with bark-chip relief. Granite boulders, fallen logs, dead branches, cones, grass, whitethorn and manzanita are built in code. One seeded layout places them all and keeps the tour objects clear. They collect snow in winter and char or burn away in the fire scenarios.
+- **Forest slopes**: thousands of firs cover the valley and hills. Beyond them a shader draws the canopy as tree crowns.
 - **Trunk**: buttresses, burls, fluting and a fire scar, all built in the geometry.
 - **Sky and light**: three.js `Sky` (Preetham atmospheric scattering with fBm clouds). The sky also lights the scene through a prefiltered environment map, combined with a shadow-casting sun.
 - **Post-processing** (toggle "Cinematic lighting"): N8AO ambient occlusion and screen-space god rays. Tone mapping is Khronos PBR Neutral.
@@ -109,16 +111,17 @@ The index is a regional average, so scaling it to one trunk is illustrative: "a 
 
 Measured on a 2019 MacBook Pro (Intel UHD 630 integrated GPU) in Chrome: 60 fps in every view, including the megafire. Startup goes from page load to first frame in about 7–10 s, most of it compiling shaders behind a loading screen.
 
-
-About 0.32 M triangles and ~100 draw calls per frame. Things that keep it fast:
-- The ~150 background firs are impostors. A detailed fir is rendered into a texture once at start-up (3 shape variants), and each fir is then one camera-facing quad.
-- Foliage clumps are instanced, with 16 cards per clump on the main tree, and 10 on background sequoias. Background trees use a low-detail build with no shadows or normal maps.
+About 1.6 M triangles and ~170 draw calls per frame in the overview. Things that keep it fast:
+- The thousands of background firs are impostors. A detailed fir is rendered once at start-up (3 shape variants) into two textures, its colour and the direction each part faces, and each fir is then one camera-facing quad that is still lit by the sun, moon and snow.
+- Foliage clumps are instanced, with 30 cards per clump on the main tree, and 14 on background sequoias. Background trees use a low-detail build with no shadows or normal maps.
+- Small plants, twigs and cones on the forest floor shrink away with distance, and whole groups are skipped once they're too far to see.
+- The ground reads its random patterns from one small noise texture, and bark detail finer than a pixel is skipped.
 - The shadow map is static: it's rendered once and only redrawn when the age slider or a toggle changes something.
 - God rays come from the already-rendered frame, with no extra scene render. Ambient occlusion runs at half resolution with 8 samples.
 - Resolution adapts automatically: the pixel ratio drops when the frame rate falls below ~40 fps and rises again when there's headroom.
 - Add `?stats` to the URL to show fps, pixel ratio, draw calls and triangles in the tab title. Add `&px=1` to pin the resolution for benchmarking.
 - All shaders are compiled in parallel before the first frame (`renderer.compileAsync`, behind a loading screen), so opening a feature never stalls. Materials whose settings are uniforms share one shader program; nothing uses `MeshPhysicalMaterial`, and the scene has only one point light (the fire's), because every point light is compiled into every lit shader.
-- Textures are 1024 px JPEGs (3.2 MB in total).
+- The bark and soil textures are 1024 px JPEGs (1.9 MB downloaded). The rest are painted in code at start-up.
 
 ## Accessibility
 
@@ -142,9 +145,9 @@ Where sources disagree (bark thickness, number of groves, tallest tree), the tex
 
 - Animal photos in the Seasons & wildlife panel (`public/images/`), all from Wikimedia Commons: Douglas squirrel by Toffel (public domain); white-headed woodpecker by Adam Jackson (CC0); *Phymatodes nitidus* by Junkyardsparkle (CC0); common raven by Mykola Swarnyk ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each credit is also shown under its photo.
 - Terrain (`src/terrain.js`) is procedural: a flat grove floor, forested hills and a granite crest with snowfields, standing in for the Sierra Nevada's western slope.
-- Animals (`src/animals.js`, `src/squirrel.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped.
+- Animals (`src/squirrel.js`, `src/woodpecker.js`, `src/beetle.js`, `src/raven.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped.
 
-- Textures: [Poly Haven](https://polyhaven.com) *Metasequoia Bark* and *Forest Ground 04*, CC0.
+- Textures: [Poly Haven](https://polyhaven.com) *Metasequoia Bark* and *Forest Ground 04* (colour map only), CC0.
 - [N8AO](https://github.com/N8python/n8ao) ambient occlusion, ISC.
 - God rays follow the technique in *GPU Gems 3*, ch. 13 (Volumetric Light Scattering as a Post-Process). [Shadertoy](https://www.shadertoy.com) radial-blur and god-ray shaders were used as references only. No Shadertoy code is included: most Shadertoy shaders are CC BY-NC-SA, which would restrict how this project can be shared.
 - The model was checked against General Sherman Tree photos on Wikimedia Commons (reference only, not shipped).
@@ -169,9 +172,14 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/postfx.js` | N8AO ambient occlusion, god rays, SMAA |
 | `public/textures/` | CC0 bark and ground texture maps |
 | `src/terrain.js` | Sierra Nevada terrain height and colour |
-| `src/scaleObjects.js` | `Person` scale reference and shared model helpers |
+| `src/scaleObjects.js` | shared base class and helpers for the size references |
+| `src/person.js` | `Person` scale reference: a hiker with hat, jacket and backpack |
 | `src/schoolBus.js` | `SchoolBus` scale reference |
-| `src/environment.js` | sky, environment lighting, ground, surrounding forest, person, bus, ruler |
+| `src/environment.js` | sky, environment lighting, person, bus, ruler |
+| `src/ground.js`, `src/litterTexture.js` | the ground's shader and its painted needle litter |
+| `src/floorLayout.js` | where every log, boulder, shrub and patch of grass goes |
+| `src/forestFloor.js` | `ForestFloor`: the boulders, logs, branches, cones, grass and shrubs |
+| `src/firs.js` | the fir model, the forest of fir billboards and the saplings |
 | `src/main.js` | composition root: builds the scene, wires the controllers, runs the frame loop |
 | `src/app/CameraDirector.js` | camera flights, named views, following animals |
 | `src/app/ModeManager.js` | one exploration mode open at a time; Escape closes it |
@@ -183,7 +191,8 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/fire/` | `FireSimulation` coordinating `FlameField`, `SmokeField`, `SeedRain`, `EmberRise`, `SeedlingPatch`, `LadderFuel`, `FireLight`, `FireAtmosphere` |
 | `src/seasons/` | `DayNightLighting`, `StarField`, `Precipitation`, `ShadowRefresher` (coordinated by `Seasons` in `src/seasons.js`) |
 | `src/foliage/` | `FoliageTextureFactory` and the leaf painters |
-| `src/animals.js`, `src/animalKit.js` | `Woodpecker`, `Beetle`, `Raven` models and the shared modelling kit (lofts, fur, long hairs, feathers, eyes) |
+| `src/woodpecker.js`, `src/beetle.js`, `src/raven.js` | the `Woodpecker`, `Beetle` and `Raven` models (`src/animals.js` re-exports every animal) |
+| `src/animalKit.js` | the shared modelling kit (lofts, fur, long hairs, feathers, eyes) |
 | `src/squirrel.js` | the `Squirrel` model: running and sitting poses blended in the fur shader, clawed paws, plumed tail |
 | `src/wildlife.js` | one behaviour class per animal (`SquirrelBehaviour`, `WoodpeckerBehaviour`, `BeetleBehaviour`, `RavenFlock`) |
 | `src/facts.js` | educational content |

@@ -14,7 +14,7 @@ export const foliageUniforms = {
 
 const textureFactory = new FoliageTextureFactory();
 
-/** Returns { map, normalMap } for 'sequoia' or 'fir' foliage (cached per kind and seed). */
+/** Returns { map, normalMap } for 'sequoia', 'fir', 'whitethorn' or 'manzanita' foliage (cached per kind and seed). */
 export function makeFoliageTextures(kind = 'sequoia', seed = 3) {
   return textureFactory.get(kind, seed);
 }
@@ -58,7 +58,7 @@ export function makeClumpGeometry(cards = 28, seed = 1) {
       nrm.push(n.x, n.y, n.z);
       uv.push(flip ? 1 - u : u, v);
       // Darker toward the core and underside.
-      const ao = clamp(0.42 + p.length() * 0.45 + p.y * 0.25, 0.35, 1.05);
+      const ao = clamp(0.3 + p.length() * 0.5 + p.y * 0.34, 0.2, 1.1);
       col.push(ao, ao, ao);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -169,7 +169,7 @@ export function makeFoliageDepthMaterial(map) {
  * items: [{ p: Vector3, s: number, sy?: number, tint?: number }]
  * Builds an InstancedMesh of foliage clumps with natural colour variation.
  */
-export function makeFoliageMesh(items, { textures, material, rng, cards = 16, hue = [0.2, 0.3], light = [0.8, 1.1], sat = 0.35, shadows = true }) {
+export function makeFoliageMesh(items, { textures, material, rng, cards = 30, hue = [0.17, 0.28], light = [0.92, 1.4], sat = 0.35, shadows = true }) {
   const geo = makeClumpGeometry(cards, cards);
   const mesh = new THREE.InstancedMesh(geo, material, items.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();

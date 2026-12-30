@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { paintContext } from './util.js';
 
 // Text labels for the height ruler.
 export function makeLabelSprite(text, { size = 3, color = '#fff', bg = 'rgba(20,28,18,0.75)' } = {}) {
   const cv = document.createElement('canvas');
-  const c = cv.getContext('2d');
+  const c = paintContext(cv);
   const font = 'bold 48px system-ui, sans-serif';
   c.font = font;
   const tw = c.measureText(text).width;

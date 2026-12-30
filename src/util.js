@@ -46,3 +46,12 @@ export const range = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 export const easeSmooth = (t) => t * t * (3 - 2 * t);
 /** Stronger ease in and out (cubic), for camera flights. */
 export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/**
+ * 2D context for painting a texture once. It paints in ordinary memory, not on
+ * the graphics chip: with this many small shapes, Chrome's chip-drawn canvases
+ * can pick up stray pieces of one another (a dark square in the tree rings).
+ */
+export function paintContext(canvas) {
+  return canvas.getContext('2d', { willReadFrequently: true });
+}

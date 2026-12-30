@@ -24,3 +24,14 @@ float noise3(vec3 x) {
   return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`;
+
+/** reliefNormal: bumps from a height computed in the shader. */
+export const RELIEF_NORMAL = /* glsl */ `
+/** Tilts normal n to fit height h (metres) over the surface at view position p. */
+vec3 reliefNormal(vec3 p, vec3 n, float h) {
+  vec3 px = dFdx(p), py = dFdy(p);
+  vec3 r1 = cross(py, n), r2 = cross(n, px);
+  float det = dot(px, r1);
+  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * n - grad);
+}`;
