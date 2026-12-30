@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loft, curve1, sweep, featherOn, featherCoat, featherMaterial, pushSRGB } from './animalKit.js';
+import { loft, curve1, sweep, featherOn, featherCoat, featherMaterial, pushSRGB, wingbeat } from './animalKit.js';
 import { smoothstep, lerp } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -165,7 +165,7 @@ function ravenParts() {
 
 /**
  * Common raven, Corvus corax: 63 cm long, 1.2 m wingspan, with slotted
- * wingtips, a wedge tail, shaggy throat and heavy bill. Shown soaring.
+ * wingtips, a wedge tail, shaggy throat and heavy bill. Shown in flight.
  * Axes: +z = forward, +y = up, +x = the bird's left.
  */
 export class Raven extends THREE.Group {
@@ -179,6 +179,7 @@ export class Raven extends THREE.Group {
     for (const side of [-1, 1]) {
       const shoulder = new THREE.Group(), hand = new THREE.Group();
       shoulder.position.set(side * SHOULDER.x, SHOULDER.y, SHOULDER.z);
+      shoulder.rotation.order = hand.rotation.order = 'ZYX'; // sweep back first, then flap
       hand.position.set(side * WRIST.x, WRIST.y, WRIST.z);
       hand.add(new THREE.Mesh(parts.hand[side], parts.plumage));
       shoulder.add(new THREE.Mesh(parts.arm[side], parts.plumage), hand);
@@ -187,11 +188,17 @@ export class Raven extends THREE.Group {
     }
   }
 
-  /** Raise (+) or lower (-) both wings by `flap` radians; the wrist folds on the upstroke. */
-  animate(flap) {
+  /**
+   * Pose the wings. `beat` counts wingbeats and `effort` (0..1) is how deep they
+   * are: 0 soars on still wings, held just above level. `tuck` (0..1) draws
+   * them in for a dive.
+   */
+  animate({ beat = 0, effort = 0, tuck = 0 }) {
+    const { lift, flex, lag } = wingbeat(beat);
     for (const { shoulder, hand, side } of this.wings) {
-      shoulder.rotation.z = side * (flap + 0.06); // soars with wings held just above level
-      hand.rotation.z = side * Math.max(0, -flap) * 0.9;
+      // From about 65 degrees above level to 50 below, as in slow-motion video.
+      shoulder.rotation.set(0, side * (0.15 * flex * effort + 0.5 * tuck), side * (0.06 + effort * (0.07 + 1.0 * lift)));
+      hand.rotation.set(0, side * (0.75 * flex * effort + 1.15 * tuck), side * (effort * 0.4 * lag - 0.1 * tuck));
     }
   }
 }

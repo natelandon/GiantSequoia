@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { trunkSurfacePoint } from './tree.js';
 import { Squirrel, Woodpecker, Beetle, Raven } from './animals.js';
-import { mulberry32, lerp, smoothstep, easeSmooth as ease } from './util.js';
+import { mulberry32, lerp, clamp, smoothstep, easeSmooth as ease } from './util.js';
 
 // ---------------------------------------------------------------------------
 // Animated wildlife tied to the sequoia's life cycle. Animals are built from
@@ -22,9 +22,14 @@ const loopTime = (t, period) => ((t % period) + period) % period;
 
 /** Orient `obj` so its +z points along `forward` and +y along `up` (both normalised). */
 function orient(obj, forward, up) {
+  obj.quaternion.copy(facing(forward, up));
+}
+
+/** Rotation that points +z along `forward` and +y as near `up` as it can (both normalised). */
+function facing(forward, up) {
   const x = new THREE.Vector3().crossVectors(up, forward).normalize();
   const y = new THREE.Vector3().crossVectors(forward, x).normalize();
-  obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, forward));
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, forward));
 }
 
 /** Outward surface normal (horizontal approximation) of the trunk at (th, y). */
@@ -443,6 +448,84 @@ class SquirrelBehaviour {
   }
 }
 
+/**
+ * The woodpecker's flight from the top of its climb back to the bottom: out from
+ * the trunk, round in a loop, and up onto the bark again. Like all woodpeckers
+ * it flies in bounds: a few wingbeats, then a glide with its wings shut.
+ */
+class WoodpeckerFlight {
+  static TIME = 5; // s
+  static BEATS = 9; // wingbeats per second
+  static BOUND = 0.8; // s for one burst of beats and the glide after it
+  static BURST = 4 / WoodpeckerFlight.BEATS; // s of each bound spent beating
+  static TURN = 0.4; // s to twist off the bark, and to swing up onto it
+
+  #curve;
+  #from;
+  #to;
+  /** Share of the path covered at even steps of time. */
+  #covered = [0];
+
+  /** @param from, to  where the bird perches ({ pos, fwd, up }) before and after */
+  constructor(from, to) {
+    this.#from = from;
+    this.#to = to;
+    const out = from.up.clone().setY(0).normalize(), side = new THREE.Vector3().crossVectors(UP, out);
+    // Metres out from the trunk, to the side, and above the landing spot.
+    const drop = from.pos.y - to.pos.y;
+    const via = [[0.9, 0.55, drop - 0.1], [2.6, 1.9, drop - 0.7], [5, 2.3, drop - 1.5], [6.4, 0.4, drop - 2.2], [5, -1.7, 0.4], [2.6, -1.4, -0.35], [0.9, -0.4, -0.35]];
+    this.#curve = new THREE.CatmullRomCurve3([from.pos, ...via.map(([o, s, y]) => to.pos.clone().addScaledVector(out, o).addScaledVector(side, s).add(new THREE.Vector3(0, y, 0))), to.pos], false, 'centripetal');
+    const STEPS = 200;
+    for (let i = 0; i < STEPS; i++) {
+      const u = (i + 0.5) / STEPS;
+      this.#covered.push(this.#covered[i] + lerp(0.35, 1, smoothstep(0, 0.15, u)) * lerp(0.15, 1, smoothstep(1, 0.76, u)));
+    }
+    this.#covered = this.#covered.map((d) => d / this.#covered[STEPS]);
+  }
+
+  /** Seconds into the current bound. */
+  static #inBound(t) {
+    return loopTime(t - 0.6, WoodpeckerFlight.BOUND);
+  }
+
+  /** 1 while it flies in bounds; 0 near take-off and landing, when it beats without a break. */
+  static #bounding(t) {
+    return smoothstep(0.5, 0.8, t) * smoothstep(WoodpeckerFlight.TIME - 0.8, WoodpeckerFlight.TIME - 1.1, t);
+  }
+
+  #at(t) {
+    const { TIME, BOUND, BURST } = WoodpeckerFlight;
+    const i = Math.min(1, Math.max(0, t / TIME)) * (this.#covered.length - 1), n = Math.min(this.#covered.length - 2, Math.floor(i));
+    const p = this.#curve.getPointAt(lerp(this.#covered[n], this.#covered[n + 1], i - n));
+    // Beating lifts it; it sails over the top of each bound with its wings shut.
+    p.y += 0.07 * WoodpeckerFlight.#bounding(t) * Math.cos(((WoodpeckerFlight.#inBound(t) - (BURST + BOUND) / 2) / BOUND) * Math.PI * 2);
+    return p;
+  }
+
+  /** Everything the bird needs to be posed `t` seconds after take-off. */
+  pose(t) {
+    const { TIME, BEATS, BURST, BOUND, TURN } = WoodpeckerFlight;
+    const pos = this.#at(t), E = 0.04;
+    const before = clamp(t - E, 0, TIME - 2 * E), a = this.#at(before), b = this.#at(before + E), c = this.#at(before + 2 * E);
+    const fwd = c.clone().sub(a).normalize();
+    // Lean into the turn: up is wherever its weight and the turn's pull point.
+    const pull = c.add(a).addScaledVector(b, -2).divideScalar(E * E).setY(0).multiplyScalar(0.7);
+    const flying = facing(fwd, pull.add(new THREE.Vector3(0, 9.8, 0)).normalize());
+    const turn = facing(this.#from.fwd, this.#from.up).slerp(flying, smoothstep(0, TURN, t));
+    turn.slerp(facing(this.#to.fwd, this.#to.up), smoothstep(TIME - TURN, TIME - 0.04, t));
+    const since = WoodpeckerFlight.#inBound(t), bounding = WoodpeckerFlight.#bounding(t);
+    const shut = bounding * smoothstep(BURST - 0.03, BURST + 0.05, since) * smoothstep(BOUND, BOUND - 0.06, since);
+    const landing = smoothstep(TIME - 0.7, TIME - 0.3, t);
+    return {
+      pos, turn,
+      level: smoothstep(0.02, TURN, t) * smoothstep(TIME - 0.02, TIME - TURN, t),
+      open: smoothstep(0.03, 0.15, t) * smoothstep(TIME, TIME - 0.13, t) * (1 - shut),
+      beat: bounding ? (since * BEATS) % 1 : t * BEATS,
+      brake: landing,
+    };
+  }
+}
+
 /** Woodpecker: hitch up the bark a few quick hops at a time, then stop and work one spot. */
 class WoodpeckerBehaviour {
   static THETA = Math.PI / 2 - 0.45;
@@ -452,8 +535,9 @@ class WoodpeckerBehaviour {
   static HOP_EVERY = 0.45; // s between hops
   static HOP_TIME = 0.17; // s in the air
   static RISE = 0.1375; // m up the trunk per hop, about half its length
-  static CLIMB = WoodpeckerBehaviour.STOPS * WoodpeckerBehaviour.STAY; // s of climbing before swooping back down
-  static LOOP = WoodpeckerBehaviour.CLIMB + 6; // s
+  static CLIMB = WoodpeckerBehaviour.STOPS * WoodpeckerBehaviour.STAY; // s of climbing before flying back down
+  static REST = 0.5; // s to look round before taking off, and after landing
+  static LOOP = WoodpeckerBehaviour.CLIMB + WoodpeckerFlight.TIME + 2 * WoodpeckerBehaviour.REST; // s
   static STANCE = -0.002; // m the model stands off the bark, so its toes rest on it
   static LANDINGS = WoodpeckerBehaviour.STOPS * WoodpeckerBehaviour.HOPS;
 
@@ -464,6 +548,8 @@ class WoodpeckerBehaviour {
   #bark;
   /** Heights (m) of the bark under the bill, feet and tail at each landing, above the ideal bark plane there. */
   #contacts;
+  #flight;
+  #time = 0;
 
   constructor(parent, trunkMesh) {
     parent.add(this.animal);
@@ -474,6 +560,7 @@ class WoodpeckerBehaviour {
       const { bill, feet, tail } = this.animal.contacts;
       return { bill: this.#barkAt(trunkMesh, bill), feet: this.#barkAt(trunkMesh, feet), tail: this.#barkAt(trunkMesh, tail) };
     });
+    this.#flight = new WoodpeckerFlight(this.#settled(LANDINGS), this.#settled(0));
   }
 
   /** Height (m) of the bark `along` metres up the trunk from where the bird stands, above its feet. */
@@ -493,9 +580,9 @@ class WoodpeckerBehaviour {
     return { pos, up, fwd: UP.clone().addScaledVector(up, -up.y).normalize() };
   }
 
-  #stand({ pos, fwd, up }) {
+  #stand({ pos, fwd, up, turn = facing(fwd, up) }) {
     this.animal.position.copy(pos);
-    orient(this.animal, fwd, up);
+    this.animal.quaternion.copy(turn);
   }
 
   /** Ideal bark point and normal at landing n (fractions are part-way through a hop). */
@@ -506,14 +593,19 @@ class WoodpeckerBehaviour {
     return { pos: trunkSurfacePoint(th, y), up: trunkNormal(th, y) };
   }
 
+  /** Perched at landing n (a whole number), feet on the bark. */
+  #settled(n) {
+    const { bill, feet, tail } = this.#contacts[n], stand = WoodpeckerBehaviour.STANCE + feet;
+    return { ...this.#perch(n, stand), bark: { bill: bill - stand, tail: tail - stand } };
+  }
+
   /** Where the bird is and what it is doing at time t (s) within the loop. */
   #pose(t) {
-    const { CLIMB, STAY, HOPS, HOP_EVERY, HOP_TIME, LANDINGS, STANCE, LOOP } = WoodpeckerBehaviour;
+    const { CLIMB, STAY, HOPS, HOP_EVERY, HOP_TIME, LANDINGS, STANCE, REST } = WoodpeckerBehaviour;
     if (t >= CLIMB) {
-      // Swoop back down to where it started.
-      const u = ease(Math.min(1, (t - CLIMB) / (LOOP - CLIMB)));
-      const stand = STANCE + lerp(this.#contacts[LANDINGS].feet, this.#contacts[0].feet, u);
-      return this.#perch(LANDINGS * (1 - u), stand + Math.sin(u * Math.PI) * 2.5);
+      const aloft = t - CLIMB - REST;
+      if (aloft <= 0) return this.#settled(LANDINGS);
+      return aloft < WoodpeckerFlight.TIME ? this.#flight.pose(aloft) : this.#settled(0);
     }
     const stop = Math.floor(t / STAY), since = t - stop * STAY;
     const hops = Math.min(HOPS - 1, Math.floor(since / HOP_EVERY));
@@ -533,14 +625,16 @@ class WoodpeckerBehaviour {
   update(dt, t, daylight) {
     const wp = this.animal;
     wp.visible = daylight > 0.2; // diurnal: rests at night
+    this.#time = t;
     const pose = this.#pose(loopTime(t, WoodpeckerBehaviour.LOOP));
     this.#stand(pose);
     wp.animate(t, pose);
   }
 
   focusFrame() {
-    const { THETA } = WoodpeckerBehaviour;
-    const p = this.animal.position.clone();
+    const { THETA, LOOP } = WoodpeckerBehaviour;
+    // Aim where the bird will be in a tenth of a second: the camera trails its target by that much.
+    const p = this.#pose(loopTime(this.#time + 0.1, LOOP)).pos.clone();
     const n = trunkNormal(THETA, p.y);
     // View from the side and slightly out, so the bird is seen in profile against the bark.
     return { target: p, offset: n.multiplyScalar(0.9).addScaledVector(aroundTrunk(THETA), 0.8).add(new THREE.Vector3(0, 0.15, 0)) };
@@ -620,13 +714,22 @@ class BeetleBehaviour {
 class RavenFlock {
   #birds;
 
+  static BEATS = 4.2; // wingbeats per second
+  static ROUND = 11; // s from one bout of flapping to the next
+  static FLAP = 3.4; // s of each round spent flapping; it soars for the rest
+  static ROLL = { at: 6.5, time: 2, drop: 2.2 }; // s into a round, s it lasts, m it falls
+
   /** @param {THREE.Object3D} parent @param {() => number} rng */
   constructor(parent, rng, count = 5) {
     this.#birds = Array.from({ length: count }, (_, i) => {
       const raven = new Raven();
+      raven.rotation.order = 'YXZ'; // heading, then pitch, then roll
       parent.add(raven);
-      return { raven, r: 38 + rng() * 22, h: 94 + rng() * 14, speed: 0.12 + rng() * 0.06, phase: rng() * 6.28, dir: i % 2 ? 1 : -1 };
+      return { raven, r: 38 + rng() * 22, h: 94 + rng() * 14, speed: 0.12 + rng() * 0.06, phase: rng() * 6.28, dir: i % 2 ? 1 : -1, behind: 0, beside: 0 };
     });
+    // Ravens often fly in pairs: the second bird shadows the leader's every move.
+    const [leader, mate] = this.#birds;
+    Object.assign(mate, { ...leader, raven: mate.raven, behind: 0.3, beside: 1.5 });
   }
 
   /** The bird the camera follows. */
@@ -637,11 +740,21 @@ class RavenFlock {
   update(dt, t, daylight) {
     for (const b of this.#birds) {
       b.raven.visible = daylight > 0.35;
-      const ang = t * b.speed * b.dir + b.phase;
-      b.raven.position.set(Math.cos(ang) * b.r, b.h + Math.sin(t * 0.4 + b.phase) * 3, Math.sin(ang) * b.r);
-      b.raven.rotation.set(0, -ang - (b.dir > 0 ? 0 : Math.PI), b.dir * -0.3);
-      // Mostly soaring on outstretched wings, with an occasional burst of flaps.
-      b.raven.animate(Math.sin(t * 5 + b.phase) * (Math.sin(t * 0.35 + b.phase) > 0.75 ? 0.35 : 0.03));
+      const { ROUND, FLAP, ROLL, BEATS } = RavenFlock;
+      const now = t - b.behind; // the mate does everything a moment later
+      const ang = now * b.speed * b.dir + b.phase, r = b.r + b.beside;
+      const start = b.phase * 1.7, round = Math.floor((now + start) / ROUND), since = loopTime(now + start, ROUND);
+      // A bout of flapping, a long soar and, every other round, a roll onto its
+      // back and upright again with the wings drawn in, dropping as it goes.
+      const effort = smoothstep(0, 0.5, since) * smoothstep(FLAP, FLAP - 0.7, since);
+      const u = round % 2 ? 0 : clamp((since - ROLL.at) / ROLL.time, 0, 1);
+      const tuck = smoothstep(0, 0.25, u) * smoothstep(1, 0.7, u), roll = Math.PI * smoothstep(0.1, 0.4, u) * smoothstep(0.9, 0.6, u);
+      // It loses height over the roll and wins it back slowly afterwards.
+      const fallen = ROLL.drop * ease(u) * smoothstep(ROUND, ROLL.at + ROLL.time, since);
+      const bob = -0.05 * effort * Math.cos(now * BEATS * Math.PI * 2); // rises on each downstroke
+      b.raven.position.set(Math.cos(ang) * r, b.h + Math.sin(now * 0.4 + b.phase) * 3 - fallen + bob, Math.sin(ang) * r);
+      b.raven.rotation.set(0.5 * tuck, -ang - (b.dir > 0 ? 0 : Math.PI), b.dir * (roll - 0.3));
+      b.raven.animate({ beat: now * BEATS, effort, tuck });
     }
   }
 

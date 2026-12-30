@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loft, curve1, sweep, roundedRing, coloredGeometry, weldSeam, featherOn, featherCoat, featherMaterial, mixRGB, noise01, pushSRGB, shadowMesh, TAU } from './animalKit.js';
+import { loft, curve1, sweep, roundedRing, coloredGeometry, weldSeam, featherOn, featherCoat, featherMaterial, mixRGB, noise01, wingbeat, pushSRGB, shadowMesh, TAU } from './animalKit.js';
 import { smoothstep, lerp, clamp } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -16,6 +16,11 @@ const LENGTH = 0.22; // bill tip to tail tip (m)
 // Joints, in the model's own units (before it is scaled to LENGTH). The feet
 // hold still and the tail props against the bark; the body rocks between them.
 const RUMP = V(0, 0.034, -0.05); // the body rocks, and the tail hinges, about this
+// Open wing, for the bird's left (+x): shoulder, wrist and the end of the hand.
+const SHOULDER = V(0.016, 0.066, 0.05);
+const WRIST = V(0.1, 0.068, 0.066);
+const HAND_END = V(0.148, 0.068, 0.058);
+const ARM_PART = 0.6; // share of the wing's feathers carried by the arm
 const NECK = V(0, 0.065, 0.084); // base of the neck
 const HEAD = V(0, 0.0715, 0.119); // head pivot
 const FEET = 0.033; // how far up (z) the feet grip
@@ -29,6 +34,7 @@ const BITE = 0.0012; // how far the tip sinks into the bark
 // bark), `yaw` turns the head to the bird's left.
 const BACK = { lean: 0.42, neck: -0.05, bill: 1.2, yaw: 0 }; // drawn back, about to strike
 const HIT = { lean: 0, neck: 0.25, bill: 1.36, yaw: 0 }; // bill in the bark; `lean` is solved to reach it
+const FLYING = { lean: -0.2, neck: -0.12, bill: 0.12, yaw: 0 }; // stretched out level
 const BLOW = 0.21; // s from one strike to the next
 const mixPose = (a, b, k) => ({ lean: lerp(a.lean, b.lean, k), neck: lerp(a.neck, b.neck, k), bill: lerp(a.bill, b.bill, k), yaw: lerp(a.yaw, b.yaw, k) });
 /** Repeatable random number 0..1 for a whole number n. */
@@ -46,7 +52,9 @@ const chance = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; retur
 export class Woodpecker extends THREE.Group {
   /** @type {THREE.Group} head pivot, carried by the neck */
   head = new THREE.Group();
-  #bones = { feet: new THREE.Bone(), body: new THREE.Bone(), neck: new THREE.Bone(), tail: new THREE.Bone() };
+  #bones = { feet: new THREE.Bone(), body: new THREE.Bone(), neck: new THREE.Bone(), tail: new THREE.Bone(), grip: new THREE.Bone() };
+  /** @type {{ side: number, arm: THREE.Bone, hand: THREE.Bone, mesh?: THREE.SkinnedMesh }[]} */
+  #wings = [-1, 1].map((side) => ({ side, arm: new THREE.Bone(), hand: new THREE.Bone() }));
 
   constructor() {
     super();
@@ -57,39 +65,56 @@ export class Woodpecker extends THREE.Group {
     this.#buildBody(feathers);
     this.#buildTail(tail);
     for (const side of [-1, 1]) {
-      this.#buildWing(side, feathers);
       this.#buildFoot(side, thighs, bare);
     }
     this.#buildHead(plumage, horn, eyes);
-    const leg = (x, y) => ['feet', 'body', smoothstep(0.009, 0.034, y)]; // stretches as the body rocks
-    this.#rig([
+    const leg = (x, y) => ['grip', 'body', smoothstep(0.009, 0.034, y)]; // stretches as the body rocks
+    for (const wing of this.#wings) {
+      const { side, arm, hand } = wing;
+      arm.position.set(side * SHOULDER.x, SHOULDER.y, SHOULDER.z).sub(RUMP);
+      hand.position.copy(WRIST).sub(SHOULDER).setX(side * (WRIST.x - SHOULDER.x));
+      this.#bones[`arm${side}`] = arm;
+      this.#bones[`hand${side}`] = hand;
+      this.#bones.body.add(arm);
+      arm.add(hand);
+    }
+    const [right, left] = this.#wings.map(({ side }) => {
+      const parts = [];
+      this.#buildWing(side, parts);
+      const geometry = mergeGeometries(parts), onHand = geometry.attributes.onHand;
+      geometry.deleteAttribute('onHand');
+      return [geometry, plumage.clone(), (x, y, z, i) => [`arm${side}`, `hand${side}`, onHand.getX(i)]];
+    });
+    const meshes = this.#rig([
+      right, left,
       [mergeGeometries(feathers), plumage, (x, y, z) => ['body', 'neck', smoothstep(0.076, 0.1, z)]],
       [mergeGeometries(tail), plumage, () => ['tail', 'tail', 0]],
       [mergeGeometries(thighs), plumage, leg],
       [mergeGeometries(bare), horn, leg],
     ]);
+    this.#wings.forEach((wing, i) => { wing.mesh = meshes[i]; });
     const box = new THREE.Box3().setFromObject(this);
     this.scale.setScalar(LENGTH / (box.max.z - box.min.z));
   }
 
   /** Hang the parts on the joints. Each part's `weigh` gives two bones and how far (0..1) a point follows the second. */
   #rig(parts) {
-    const { feet, body, neck, tail } = this.#bones;
+    const { feet, body, neck, tail, grip } = this.#bones;
     body.position.copy(RUMP);
     tail.position.copy(RUMP);
     neck.position.copy(NECK).sub(RUMP);
     this.head.position.copy(HEAD).sub(NECK);
     this.add(feet);
-    feet.add(body, tail);
+    feet.add(body, tail, grip);
     body.add(neck);
     neck.add(this.head);
     this.updateMatrixWorld(true);
     const names = Object.keys(this.#bones);
     const skeleton = new THREE.Skeleton(Object.values(this.#bones));
-    for (const [geometry, material, weigh] of parts) {
+    return parts.map(([geometry, material, weigh]) => {
       const p = geometry.attributes.position, index = [], weight = [];
       for (let i = 0; i < p.count; i++) {
-        const [a, b, k] = weigh(p.getX(i), p.getY(i), p.getZ(i));
+        const [a, b, k] = weigh(p.getX(i), p.getY(i), p.getZ(i), i);
         index.push(names.indexOf(a), names.indexOf(b), 0, 0);
         weight.push(1 - k, k, 0, 0);
       }
@@ -97,10 +122,11 @@ export class Woodpecker extends THREE.Group {
       geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
       const mesh = new THREE.SkinnedMesh(geometry, material);
       mesh.castShadow = true;
-      mesh.boundingSphere = new THREE.Sphere(V(0, 0.05, 0), 0.2); // holds in every pose
+      mesh.boundingSphere = new THREE.Sphere(V(0, 0.05, 0), 0.36); // holds in every pose
       this.add(mesh);
       mesh.bind(skeleton, new THREE.Matrix4());
-    }
+      return mesh;
+    });
   }
 
   #buildBody(out) {
@@ -133,7 +159,8 @@ export class Woodpecker extends THREE.Group {
    * Folded wing: rows of coverts over the shoulder, then the secondaries and
    * the long primaries running back over the tail. Laid out on a sheet that
    * wraps the side of the body: u = 0 wrist to 1 wingtip, v = 0 near the spine
-   * to 1 at the lower edge.
+   * to 1 at the lower edge. A morph target slides every feather from there to
+   * its place on the open wing, so the wing folds and opens as one thing.
    */
   #buildWing(side, out) {
     const { curve } = this.body;
@@ -147,40 +174,80 @@ export class Woodpecker extends THREE.Group {
       const r = R(u) + 0.0026 + lift - 0.016 * smoothstep(0.15, -0.05, u);
       return V(Math.sin(angle) * r, c.y + Math.cos(angle) * r - 0.004 * smoothstep(0.6, 1, u), z);
     };
+    // Front edge of the open wing, f = 0 at the shoulder to 1 at the end of the
+    // hand, and the way its feathers point there: back along the arm, fanning out along the hand.
+    const edge = (f) => (f < ARM_PART ? V().lerpVectors(SHOULDER, WRIST, f / ARM_PART) : V().lerpVectors(WRIST, HAND_END, (f - ARM_PART) / (1 - ARM_PART)));
+    const fan = (f) => (f < ARM_PART ? lerp(deg(-2), deg(10), f / ARM_PART) : lerp(deg(12), deg(84), (f - ARM_PART) / (1 - ARM_PART)));
+    const openSheet = (f, start) => {
+      const at = edge(f), a = fan(f);
+      return (u, v, lift) => {
+        const back = start + u;
+        const p = V(at.x + Math.sin(a) * back + Math.cos(a) * v, at.y + lift - 3 * u * u * smoothstep(0.4, 0, f) + 1.2 * u * u * smoothstep(0.7, 1, f), at.z - Math.cos(a) * back + Math.sin(a) * v);
+        return p.setX(p.x * side);
+      };
+    };
+    const onHand = (f) => smoothstep(ARM_PART - 0.06, ARM_PART + 0.06, f);
+    /** Give a folded part its open shape (same vertices, moved) and say how far each vertex follows the hand. */
+    const opens = (folded, open, hand) => {
+      const move = (name) => new THREE.Float32BufferAttribute(folded.attributes[name].array.map((v, i) => open.attributes[name].array[i] - v), 3);
+      folded.morphTargetsRelative = true;
+      folded.morphAttributes.position = [move('position')];
+      folded.morphAttributes.normal = [move('normal')];
+      folded.morphAttributes.color = [move('color')];
+      const n = folded.attributes.position.count;
+      folded.setAttribute('onHand', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => (typeof hand === 'function' ? hand(i) : hand)), 1));
+      out.push(folded);
+    };
+    const feather = (folded, { f, start, len, width, raise = 0, hand, color = folded.color }) => {
+      const { rows, point, lift } = folded;
+      opens(featherOn(sheet, folded), featherOn(openSheet(f, start), { u0: 0, u1: len, v: 0, width, lift: [raise + lift[0], raise * 0.4 + lift[1]], rows, point, color }), hand);
+    };
+    // Muscled front edge; folded, it is tucked away inside the body.
+    const arm = (points, r) => sweep({ points, rows: 14, radial: 8, side: V(0, 0, 1), ring: (t) => [lerp(1, 0.35, t) * r, lerp(0.7, 0.3, t) * r], color: BLACK });
+    const along = [0, 0.3, ARM_PART, 1];
+    opens(
+      arm(along.map((f) => V(side * 0.01, 0.052, lerp(0.045, -0.01, f))), 0.004),
+      arm(along.map((f) => { const p = edge(f); return V(side * (f ? p.x : 0.006), p.y + 0.003, p.z - 0.004); }), 0.0065),
+      (i) => onHand(along.at(-1) * Math.floor(i / 9) / 14),
+    );
     // Lining under the feathers, so no gap can show.
-    const pos = [], uv = [], col = [], idx = [];
+    const pos = [], open = [], uv = [], col = [], idx = [];
     for (let j = 0; j <= 14; j++) {
       for (let i = 0; i <= 8; i++) {
         const p = sheet(j / 14 * 0.9 - 0.04, i / 8, -0.0004);
         pos.push(p.x, p.y, p.z);
+        open.push(...openSheet(i / 8, 0)((j / 14) * lerp(0.085, 0.06, i / 8), 0, -0.0012));
         uv.push(0.3, 0.3);
         pushSRGB(col, BLACK.map((v) => v * 0.6));
         if (i < 8 && j < 14) idx.push(j * 9 + i, j * 9 + i + 1, j * 9 + i + 9, j * 9 + i + 9, j * 9 + i + 1, j * 9 + i + 10);
       }
     }
-    out.push(coloredGeometry(pos, uv, col, idx));
+    opens(coloredGeometry(pos, uv, col, idx), coloredGeometry(open, uv, col, idx), (i) => onHand((i % 9) / 8));
     const black = (shade) => (s, e) => BLACK.map((v) => v * shade * (0.75 + 0.35 * s) + 0.045 * Math.abs(e) ** 2 * s);
     // Primaries: stacked at the lower edge, each a little shorter than the last.
+    // The white shows as one long streak on the folded wing, and as a band with black tips on the open one.
+    const spread = [0.105, 0.112, 0.122, 0.133, 0.141, 0.142, 0.132, 0.104];
     for (let k = 0; k < 8; k++) {
-      out.push(featherOn(sheet, {
+      feather({
         u0: 0.26, u1: 1 - k * 0.055, v: 0.62 + k * 0.05, v1: 0.42 + k * 0.045, width: 0.2, lift: [0.0004 + k * 0.0002, 0.0012 + k * 0.0003], rows: 14, point: 4,
         // White bases of the outer webs: a long streak on the folded wing.
         color: (s, e) => {
           const u = lerp(0.26, 1 - k * 0.055, s), v = lerp(0.62 + k * 0.05, 0.42 + k * 0.045, s) + e * 0.1;
-          const patch = smoothstep(0.4, 0.44, u) * smoothstep(0.8, 0.7, u) * smoothstep(0.6, 0.66, v + 0.16 * (u - 0.4));
+          const patch = smoothstep(0.4, 0.44, u) * smoothstep(0.8, 0.7, u) * smoothstep(0.6, 0.66, v + 0.16 * (u - 0.4)) ;
           return mixRGB(black(1)(s, e), WHITE, patch);
         },
-      }));
+      }, { f: lerp(ARM_PART + 0.01, 1, k / 7), start: 0.006, len: spread[k], width: lerp(0.027, 0.02, k / 7), hand: 1, color: (s, e) => mixRGB(black(1)(s, e), WHITE, smoothstep(0.24, 0.3, s) * smoothstep(0.6, 0.53, s) * smoothstep(-0.5, 0.5, k + e)) });
     }
     // Secondaries: a neat fan nearer the spine.
     for (let k = 0; k < 7; k++) {
-      out.push(featherOn(sheet, { u0: 0.22, u1: 0.72 - k * 0.028, v: 0.52 - k * 0.075, v1: 0.42 - k * 0.055, width: 0.22, lift: [0.0008, 0.0022 + k * 0.0002], rows: 8, point: 5, color: black(1.05) }));
+      feather({ u0: 0.22, u1: 0.72 - k * 0.028, v: 0.52 - k * 0.075, v1: 0.42 - k * 0.055, width: 0.22, lift: [0.0008, 0.0022 + k * 0.0002], rows: 8, point: 5, color: black(1.05) }, { f: ARM_PART - 0.02 - k * 0.09, start: 0.012, len: 0.08, width: 0.027, hand: 0 });
     }
     // Three rows of coverts, longest at the back.
     for (const [row, u0, len, count] of [[0, 0.17, 0.24, 9], [1, 0.08, 0.17, 10], [2, -0.02, 0.14, 11]]) {
       for (let k = 0; k < count; k++) {
         const v = (k + 0.5 + (row % 2) * 0.3) / count;
-        out.push(featherOn(sheet, { u0, u1: u0 + len, v, width: 1.5 / count, lift: [0.0012 + row * 0.0004, 0.003 + row * 0.0004], rows: 5, point: 3.5, color: black(1.15) }));
+        const f = Math.min(1, v);
+        feather({ u0, u1: u0 + len, v, width: 1.5 / count, lift: [0.0012 + row * 0.0004, 0.003 + row * 0.0004], rows: 5, point: 3.5, color: black(1.15) }, { f, start: [0.02, 0.009, -0.004][row], len: [0.046, 0.034, 0.025][row], width: 0.026, raise: [0.0015, 0.004, 0.0055][row], hand: onHand(f) });
       }
     }
   }
@@ -315,10 +382,12 @@ export class Woodpecker extends THREE.Group {
    * on this spot, or -1 while it travels, and `stay` how long it will be there;
    * `spot` is any whole number, and varies the rhythm; `hop` runs 0..1 through a hop. `bark` gives the height (m) of
    * the bark under the bill and under the tail, above the plane it stands on.
+   * In the air, `level` (0..1) stretches it out into its flying shape, `open`
+   * (0..1) spreads the wings, `beat` counts wingbeats and `brake` (0..1) fans the tail to land.
    */
-  animate(t, { working = -1, stay = 0, spot = 0, hop = 1, bark = { bill: 0, tail: 0 } }) {
+  animate(t, { working = -1, stay = 0, spot = 0, hop = 1, bark = { bill: 0, tail: 0 }, level = 0, open = 0, beat = 0, brake = 0 }) {
     const idle = glancing(t);
-    const pose = working < 0 ? idle : pecking(working, stay, spot, idle, reaching(bark.bill / this.scale.y));
+    const pose = working < 0 ? mixPose(idle, FLYING, level) : pecking(working, stay, spot, idle, reaching(bark.bill / this.scale.y));
     const spring = Math.sin(clamp(hop, 0, 1) * Math.PI); // folds in toward the bark as it springs
     const { body, neck, tail } = this.#bones;
     body.rotation.x = -(pose.lean - 0.06 * spring);
@@ -326,6 +395,15 @@ export class Woodpecker extends THREE.Group {
     this.head.rotation.set(pose.bill + pose.lean - 0.06 * spring - pose.neck, pose.yaw, 0);
     // The tail stays pressed to the bark while the body rocks, and lifts during a hop.
     tail.rotation.x = clamp((bark.tail / this.scale.y - TAIL_TIP.y + 0.001) / (RUMP.z - TAIL_TIP.z), -0.3, 0.3) + 0.1 * spring;
+    tail.rotation.x = lerp(tail.rotation.x, lerp(0.34, 0, brake), level);
+    tail.scale.x = 1 + 0.9 * brake;
+    this.#bones.grip.position.set(0, 0.013, -0.04).multiplyScalar(level * (1 - brake)); // feet drawn up into the belly
+    const { lift, flex, lag } = wingbeat(beat);
+    for (const { side, arm, hand, mesh } of this.#wings) {
+      mesh.morphTargetInfluences[0] = open * (1 - 0.35 * flex);
+      arm.rotation.z = side * open * (0.12 + 0.95 * lift);
+      hand.rotation.set(0, side * open * 0.35 * flex, side * open * 0.35 * lag);
+    }
   }
 }
 
