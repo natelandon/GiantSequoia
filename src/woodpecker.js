@@ -13,6 +13,14 @@ const RED = [0.76, 0.12, 0.07];
 const BILL = [0.25, 0.25, 0.27];
 const LENGTH = 0.22; // bill tip to tail tip (m)
 
+// Drumming, in the model's own units (before it is scaled to LENGTH).
+const HEAD = V(0, 0.0715, 0.119); // head pivot when upright
+const BILL_TIP = V(0, -0.0036, 0.0445); // from the head pivot
+const STRIKE_TILT = 1.15; // rad the head is tipped toward the bark as the bill lands
+const BITE = 0.0012; // how far the tip sinks into the bark
+const LEAN = 0.03; // how far the head moves toward the bark at full lean
+const LEAN_FROM = 0.02; // the body bends from here (z) up; the feet stay put
+
 /**
  * White-headed woodpecker, Dryobates albolarvatus (male), ~22 cm, clinging to
  * bark: black, with a white face and throat, a red patch on the back of the
@@ -26,6 +34,7 @@ export class Woodpecker extends THREE.Group {
   /** @type {THREE.Group} head pivot (nods about x to peck) */
   head = new THREE.Group();
   #peck = 0; // 0 = looking up the trunk, 1 = bill at the bark
+  #body; // mesh whose one morph target leans the neck and shoulders to the bark
   #lastTime = 0;
 
   constructor() {
@@ -40,7 +49,8 @@ export class Woodpecker extends THREE.Group {
       this.#buildWing(side, feathers);
       this.#buildFoot(side, bare);
     }
-    this.add(shadowMesh(mergeGeometries(feathers), plumage), shadowMesh(mergeGeometries(bare), horn));
+    this.#body = shadowMesh(addLean(mergeGeometries(feathers)), plumage.clone());
+    this.add(this.#body, shadowMesh(mergeGeometries(bare), horn));
     this.#buildHead(plumage, horn, eyes);
     const box = new THREE.Box3().setFromObject(this);
     this.scale.setScalar(LENGTH / (box.max.z - box.min.z));
@@ -213,7 +223,7 @@ export class Woodpecker extends THREE.Group {
 
     // Bill: straight, chisel-tipped, as long as the head; the lower half is paler.
     const bill = (sign, tone) => sweep({
-      points: [V(0, -0.0015 + sign * 0.0005, 0.0145), V(0, -0.0024 + sign * 0.0003, 0.028), V(0, -0.0036, sign > 0 ? 0.0445 : 0.0436)], rows: 16, radial: 14,
+      points: [V(0, -0.0015 + sign * 0.0005, 0.0145), V(0, -0.0024 + sign * 0.0003, 0.028), V(0, BILL_TIP.y, sign > 0 ? BILL_TIP.z : BILL_TIP.z - 0.0009)], rows: 16, radial: 14,
       ring: (t, a) => {
         const r = lerp(1, 0.17, t ** 0.85);
         const up = Math.cos(a) * sign > 0;
@@ -245,28 +255,53 @@ export class Woodpecker extends THREE.Group {
       for (const g of [eye, lid]) parts.push(g.applyQuaternion(turn).translate(at.x, at.y, at.z));
     }
     this.head.add(new THREE.Mesh(mergeGeometries(parts), eyes));
-    this.head.position.set(0, 0.0715, 0.119);
+    this.head.position.copy(HEAD);
     this.add(this.head);
   }
 
+  /** Distance up the trunk (m) from the bird's origin to where its bill lands. */
+  get strikeZ() {
+    return this.scale.z * (HEAD.z + BILL_TIP.z * Math.cos(STRIKE_TILT) + BILL_TIP.y * Math.sin(STRIKE_TILT));
+  }
+
   /**
-   * Pose the head for time t (s): bring the bill round to the bark and drum on
-   * it while pecking, else look up the trunk, glancing about.
+   * Pose the head for time t (s): lean in and drum on the bark while pecking,
+   * else look up the trunk, glancing about. `bark` is the height (m) of the
+   * bark where the bill lands, above the plane the bird stands on.
    */
-  animate(t, pecking) {
+  animate(t, pecking, bark = 0) {
     const dt = clamp(t - this.#lastTime, 0, 0.1);
     this.#lastTime = t;
     this.#peck += ((pecking ? 1 : 0) - this.#peck) * (1 - Math.exp(-dt * 14));
     const k = this.#peck;
     const strike = Math.max(0, Math.sin(t * 38)) ** 2;
-    this.head.rotation.x = lerp(-0.12, 0.72 + 0.36 * strike, k);
+    // Lean that puts the bill tip just inside the bark at the end of each stroke.
+    const contact = HEAD.y + BILL_TIP.y * Math.cos(STRIKE_TILT) - BILL_TIP.z * Math.sin(STRIKE_TILT);
+    const lean = k * (contact - bark / this.scale.y + BITE) * lerp(0.6, 1, strike);
+    this.#body.morphTargetInfluences[0] = lean / LEAN;
+    this.head.rotation.x = lerp(-0.12, lerp(0.8, STRIKE_TILT, strike), k);
     this.head.rotation.y = (1 - k) * 0.35 * Math.sin(t * 0.9) * Math.sin(t * 0.37);
-    this.head.position.y = lerp(0.0715, 0.069 - 0.01 * strike, k);
+    this.head.position.y = HEAD.y - lean;
   }
 }
 
 /** Direction of the eye from the centre of the skull. */
 const EYE = V(0.84, 0.2, 0.5).normalize();
+
+/** Morph target that bends everything above LEAN_FROM toward the bark, by LEAN at the head. */
+function addLean(geometry) {
+  const p = geometry.attributes.position, n = geometry.attributes.normal, reach = HEAD.z - LEAN_FROM, POWER = 1.6;
+  const move = new Float32Array(p.count * 3), turn = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const s = Math.max(0, p.getZ(i) - LEAN_FROM) / reach;
+    move[i * 3 + 1] = -LEAN * s ** POWER;
+    turn[i * 3 + 2] = ((LEAN * POWER) / reach) * s ** (POWER - 1) * n.getY(i);
+  }
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(move, 3)];
+  geometry.morphAttributes.normal = [new THREE.Float32BufferAttribute(turn, 3)];
+  return geometry;
+}
 
 /** Drop the fur attributes so a loft can be merged with plain coloured parts. */
 function tidy(geometry) {
