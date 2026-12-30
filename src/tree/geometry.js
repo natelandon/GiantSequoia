@@ -32,7 +32,9 @@ export function mergedMesh(geometries, material) {
 // Egg-shaped cone with diamond-shaped scale bumps; ~6 cm x 4.5 cm.
 export function makeConeGeometry(detail = 'low') {
   // Low-poly by default: crown cones are ~6 cm and rarely seen up close.
-  const g = detail === 'high' ? new THREE.SphereGeometry(1, 28, 20) : new THREE.SphereGeometry(1, 10, 7);
+  // 'close' is fine enough to show the diamond pattern of the scales.
+  const [around, along] = { low: [10, 7], high: [28, 20], close: [80, 56] }[detail];
+  const g = new THREE.SphereGeometry(1, around, along);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {

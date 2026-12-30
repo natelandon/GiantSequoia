@@ -82,7 +82,7 @@ const perf = new PerformanceMonitor(renderer, { onResize: () => fx.setSize(windo
 const seasons = createSeasons({ scene, renderer, camera, controls, ...lights, sunDir: SUN_DIR, raysScale: fx.raysScale, markShadowsDirty });
 // ?simt=45 starts the animal clock later (handy for screenshots of a given moment).
 let simTime = parseFloat(query.get('simt')) || 0;
-const wildlife = createWildlife({ scene, camera, beetleCone: scaleObjects.fallen.children[3], limbs: tree.limbs });
+const wildlife = createWildlife({ scene, camera, beetleCone: scaleObjects.fallen.children[3], tree });
 wildlife.update(0, simTime); // place animals before any "find" link frames them
 
 // ---------- Controllers ----------

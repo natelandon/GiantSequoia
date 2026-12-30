@@ -50,6 +50,7 @@ export class CrownBuilder {
     // A sample of clump positions, used to place crown-fire flames and falling seeds.
     group.userData.crownPoints = this.foliage.filter((_, i) => i % 7 === 0).map((it) => it.p.clone());
     group.userData.limbs = this.limbs;
+    group.userData.limbMesh = limbs;
     group.add(this.#buildCones());
     return group;
   }

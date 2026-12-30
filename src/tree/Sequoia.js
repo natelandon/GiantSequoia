@@ -40,10 +40,13 @@ export class Sequoia {
     this.group.add(this.trunkGroup, this.crownGroup, this.juvenileGroup, this.rootsGroup);
 
     const trunkBuilder = low ? new TrunkBuilder({ radial: 48, rows: 60 }) : new TrunkBuilder();
-    this.trunkGroup.add(trunkBuilder.buildMesh(trunkMat, { shadows: !low }));
+    /** The visible trunk and limb meshes (animals are placed on their surfaces). */
+    this.trunkMesh = trunkBuilder.buildMesh(trunkMat, { shadows: !low });
+    this.trunkGroup.add(this.trunkMesh);
 
     // Build order matters: all parts share one seeded RNG stream.
     const crown = new CrownBuilder(rng, { low }).build({ limbMaterial: limbMat, foliageMaterial, foliageTextures });
+    this.limbMesh = crown.userData.limbMesh;
     this.crownGroup.add(crown, buildDeadTop(rng));
     if (!low) {
       this.juvenileGroup.add(buildJuvenileCrown(rng, foliageMaterial, foliageTextures));

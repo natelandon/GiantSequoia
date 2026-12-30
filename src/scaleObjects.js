@@ -4,20 +4,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loft, curve1 } from './animals.js';
 
 // ---------------------------------------------------------------------------
-// Size references at true scale: a park visitor (1.8 m) and a school bus
-// (12 m). Each is a THREE.Group subclass that builds itself; materials are
-// shared through small factories so nothing is duplicated.
+// Size references at true scale: the park visitor (1.8 m), and the helpers it
+// shares with the school bus (schoolBus.js). Each is a THREE.Group subclass
+// that builds itself.
 // ---------------------------------------------------------------------------
 
 const _c = new THREE.Color();
 const srgb = (hex) => _c.set(hex).clone();
-const standard = (hex, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color: srgb(hex), roughness, ...extra });
+export const standard = (hex, roughness = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color: srgb(hex), roughness, ...extra });
 
 /**
  * Collapse a built group into one mesh per material (dozens of parts become a
  * handful of draw calls). Parts are baked with their transforms.
  */
-function mergeByMaterial(group) {
+export function mergeByMaterial(group) {
   group.updateMatrixWorld(true);
   const inv = group.matrixWorld.clone().invert();
   const buckets = new Map();
@@ -35,7 +35,7 @@ function mergeByMaterial(group) {
 }
 
 /** Mesh helper: casts and receives shadows. */
-function solid(geometry, material) {
+export function solid(geometry, material) {
   const m = new THREE.Mesh(geometry, material);
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -159,119 +159,6 @@ export class Person extends THREE.Group {
     }
     mergeByMaterial(this);
     this.scale.setScalar(s);
-  }
-}
-
-// ===========================================================================
-// Conventional (Type C) school bus: ~12 m long, 2.4 m wide, 3.2 m tall, with
-// an engine hood in front, a row of windows with black frames, black rub
-// rails, and dual rear wheels.
-// ===========================================================================
-export class SchoolBus extends THREE.Group {
-  constructor() {
-    super();
-    this.name = 'SchoolBus';
-    const yellow = standard('#f2b10f', 0.45, { metalness: 0.05 });
-    const black = standard('#141414', 0.6);
-    const glass = standard('#1c2a33', 0.08); // dark glossy glass (Standard: faster to compile than Physical)
-    const chrome = standard('#c7c9cc', 0.25, { metalness: 0.9 });
-    const tire = standard('#1a1a1a', 0.95);
-    const L = 9.6, W = 2.4, H = 2.35; // passenger body (the hood adds ~2 m in front)
-    const floor = 0.75;
-
-    // Body with rounded edges and a rounded roof.
-    const body = solid(new RoundedBoxGeometry(L, H, W, 6, 0.22), yellow);
-    body.position.set(-0.6, floor + H / 2, 0);
-    this.add(body);
-
-    // Engine hood and grille (conventional bus nose).
-    const hood = solid(new RoundedBoxGeometry(1.9, 1.1, 2.1, 5, 0.18), yellow);
-    hood.position.set(L / 2 - 0.6 + 0.95, floor + 0.55, 0);
-    this.add(hood);
-    const grille = solid(new THREE.BoxGeometry(0.04, 0.6, 1.2), black);
-    grille.position.set(L / 2 - 0.6 + 1.92, floor + 0.5, 0);
-    this.add(grille);
-    const bumper = solid(new RoundedBoxGeometry(0.2, 0.25, 2.45, 3, 0.06), black);
-    bumper.position.set(L / 2 - 0.6 + 1.98, floor - 0.05, 0);
-    this.add(bumper);
-    for (const z of [-0.75, 0.75]) {
-      const lamp = solid(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20), chrome);
-      lamp.rotation.z = Math.PI / 2;
-      lamp.position.set(L / 2 - 0.6 + 1.92, floor + 0.65, z);
-      this.add(lamp);
-    }
-
-    // Windshield.
-    const windshield = solid(new THREE.BoxGeometry(0.05, 0.95, 2.1), glass);
-    windshield.position.set(L / 2 - 0.6 + 0.01, floor + 1.75, 0);
-    windshield.rotation.z = -0.12;
-    this.add(windshield);
-
-    // Side windows: a row of panes split by yellow pillars, on both sides.
-    const paneGeo = new THREE.BoxGeometry(0.72, 0.62, 0.03);
-    const frameGeo = new THREE.BoxGeometry(0.8, 0.7, 0.02);
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < 10; k++) {
-        const x = L / 2 - 0.6 - 1.2 - k * 0.86;
-        const frame = solid(frameGeo, black);
-        frame.position.set(x, floor + 1.72, side * (W / 2 + 0.005));
-        const pane = solid(paneGeo, glass);
-        pane.position.set(x, floor + 1.72, side * (W / 2 + 0.02));
-        this.add(frame, pane);
-      }
-      // Black rub rails along the sides.
-      for (const y of [0.55, 1.1, 1.3]) {
-        const rail = solid(new THREE.BoxGeometry(L - 0.4, 0.07, 0.03), black);
-        rail.position.set(-0.6, floor + y, side * (W / 2 + 0.015));
-        this.add(rail);
-      }
-      // Mirrors on arms.
-      const mirror = solid(new RoundedBoxGeometry(0.08, 0.35, 0.22, 2, 0.03), black);
-      mirror.position.set(L / 2 - 0.6 + 0.4, floor + 1.9, side * (W / 2 + 0.3));
-      this.add(mirror);
-    }
-    // Entrance door (right side, behind the windshield).
-    const door = solid(new THREE.BoxGeometry(0.75, 1.9, 0.03), glass);
-    door.position.set(L / 2 - 0.6 - 0.45, floor + 1.15, W / 2 + 0.02);
-    this.add(door);
-    // Roof "SCHOOL BUS" sign boards and warning lights.
-    const warning = standard('#c0281d', 0.4, { emissive: srgb('#300') });
-    for (const x of [L / 2 - 0.6 - 0.1, -L / 2 - 0.6 + 0.1]) {
-      const sign = solid(new THREE.BoxGeometry(0.04, 0.28, 1.5), black);
-      sign.position.set(x + (x > 0 ? 0.03 : -0.03), floor + H - 0.25, 0);
-      this.add(sign);
-      for (const z of [-0.95, 0.95]) {
-        const light = solid(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 16), warning);
-        light.rotation.z = Math.PI / 2;
-        light.position.set(x + (x > 0 ? 0.04 : -0.04), floor + H - 0.25, z);
-        this.add(light);
-      }
-    }
-
-    // Wheels: tire + chrome hub, singles in front and duals at the rear.
-    const tireGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.3, 28).rotateX(Math.PI / 2);
-    const hubGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.32, 20).rotateX(Math.PI / 2);
-    const wheel = (x, z) => {
-      const t = solid(tireGeo, tire);
-      t.position.set(x, 0.5, z);
-      const h = solid(hubGeo, chrome);
-      h.position.set(x, 0.5, z);
-      this.add(t, h);
-    };
-    for (const sd of [-1, 1]) {
-      wheel(L / 2 - 0.6 + 0.9, sd * 1.05);
-      wheel(-L / 2 + 1.6, sd * 1.05);
-      wheel(-L / 2 + 1.6, sd * 0.75);
-    }
-    // Wheel arches (dark recesses above the wheels).
-    for (const sd of [-1, 1]) {
-      for (const x of [L / 2 - 0.6 + 0.9, -L / 2 + 1.6]) {
-        const arch = solid(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), black);
-        arch.position.set(x, 0.55, sd * (W / 2 + 0.01));
-        this.add(arch);
-      }
-    }
-    mergeByMaterial(this);
   }
 }
 

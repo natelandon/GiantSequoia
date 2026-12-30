@@ -66,7 +66,7 @@ Click "Seasons & wildlife" in the toolbar, or the button on the *Where Sequoias 
   - *Longhorn cone beetle* (shown 2.5× life size). Crawls on a fallen cone; its larvae open cones and release seeds without fire.
   - *Ravens.* Circle the crown.
 
-The animals climb along `trunkSurface()` in `src/tree.js`, the same function that builds the trunk mesh, so they stay on the bark. Shared shader state lives in `src/seasonUniforms.js`; the sun path, sky and particles in `src/seasons.js`; the animals in `src/wildlife.js`. Closing the panel returns to the standard summer afternoon used by the tour, fire and rings views.
+The animals climb along `trunkSurface()` in `src/tree.js`, the same function that builds the trunk mesh, so they stay on the bark. The squirrel's route is also measured against the trunk and limb meshes once at start-up, so its paws rest on the visible surface and it goes around the base of the limb it is heading for. Shared shader state lives in `src/seasonUniforms.js`; the sun path, sky and particles in `src/seasons.js`; the animals in `src/wildlife.js`. Closing the panel returns to the standard summer afternoon used by the tour, fire and rings views.
 
 Share links: `#season=winter&time=21` sets the season and hour (0–24), and `#animal=squirrel|woodpecker|beetle` finds an animal.
 
@@ -142,7 +142,7 @@ Where sources disagree (bark thickness, number of groves, tallest tree), the tex
 
 - Animal photos in the Seasons & wildlife panel (`public/images/`), all from Wikimedia Commons: Douglas squirrel by Toffel (public domain); white-headed woodpecker by Adam Jackson (CC0); *Phymatodes nitidus* by Junkyardsparkle (CC0); common raven by Mykola Swarnyk ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each credit is also shown under its photo.
 - Terrain (`src/terrain.js`) is procedural: a flat grove floor, forested hills and a granite crest with snowfields, standing in for the Sierra Nevada's western slope.
-- Animals (`src/animals.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped.
+- Animals (`src/animals.js`, `src/squirrel.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped.
 
 - Textures: [Poly Haven](https://polyhaven.com) *Metasequoia Bark* and *Forest Ground 04*, CC0.
 - [N8AO](https://github.com/N8python/n8ao) ambient occlusion, ISC.
@@ -169,7 +169,8 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/postfx.js` | N8AO ambient occlusion, god rays, SMAA |
 | `public/textures/` | CC0 bark and ground texture maps |
 | `src/terrain.js` | Sierra Nevada terrain height and colour |
-| `src/scaleObjects.js` | `Person` and `SchoolBus` scale references |
+| `src/scaleObjects.js` | `Person` scale reference and shared model helpers |
+| `src/schoolBus.js` | `SchoolBus` scale reference |
 | `src/environment.js` | sky, environment lighting, ground, surrounding forest, person, bus, ruler |
 | `src/main.js` | composition root: builds the scene, wires the controllers, runs the frame loop |
 | `src/app/CameraDirector.js` | camera flights, named views, following animals |
@@ -182,6 +183,7 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/fire/` | `FireSimulation` coordinating `FlameField`, `SmokeField`, `SeedRain`, `EmberRise`, `SeedlingPatch`, `LadderFuel`, `FireLight`, `FireAtmosphere` |
 | `src/seasons/` | `DayNightLighting`, `StarField`, `Precipitation`, `ShadowRefresher` (coordinated by `Seasons` in `src/seasons.js`) |
 | `src/foliage/` | `FoliageTextureFactory` and the leaf painters |
-| `src/animals.js`, `src/animalKit.js` | `Squirrel`, `Woodpecker`, `Beetle`, `Raven` models and the shared modelling kit (lofts, fur, feathers, eyes) |
+| `src/animals.js`, `src/animalKit.js` | `Woodpecker`, `Beetle`, `Raven` models and the shared modelling kit (lofts, fur, long hairs, feathers, eyes) |
+| `src/squirrel.js` | the `Squirrel` model: running and sitting poses blended in the fur shader, clawed paws, plumed tail |
 | `src/wildlife.js` | one behaviour class per animal (`SquirrelBehaviour`, `WoodpeckerBehaviour`, `BeetleBehaviour`, `RavenFlock`) |
 | `src/facts.js` | educational content |
