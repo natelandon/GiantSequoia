@@ -47,14 +47,15 @@ export class Woodpecker extends THREE.Group {
   }
 
   #buildBody(out) {
-    const R = curve1([[0, 0.009], [0.14, 0.019], [0.38, 0.0295], [0.6, 0.0305], [0.78, 0.0235], [0.92, 0.0178], [1, 0.0155]]);
+    // The neck narrows and closes inside the skull, so the back of the head stays in view.
+    const R = curve1([[0, 0.009], [0.13, 0.019], [0.36, 0.0295], [0.57, 0.0305], [0.74, 0.0245], [0.86, 0.0182], [0.94, 0.0138], [1, 0.007]]);
     // White throat, running a little way down the breast; black everywhere else.
     const colorAt = (t, a) => {
       const breast = -Math.cos(a) * 0.12; // the white reaches further down in front
       return mixRGB(BLACK, WHITE, smoothstep(0.985, 1.0, t + breast + 0.02 * noise01(t * 40, a * 5, 1)));
     };
     this.body = loft({
-      spine: [V(0, 0.03, -0.06), V(0, 0.042, -0.025), V(0, 0.052, 0.018), V(0, 0.06, 0.055), V(0, 0.066, 0.082), V(0, 0.068, 0.1)],
+      spine: [V(0, 0.03, -0.06), V(0, 0.042, -0.025), V(0, 0.052, 0.018), V(0, 0.06, 0.055), V(0, 0.065, 0.082), V(0, 0.0672, 0.108)],
       rows: 40, radial: 28,
       radius: (t, a) => [R(t) * 0.94, R(t) * (Math.cos(a) < 0 ? 0.92 : 1)],
       color: (t, a) => colorAt(t, a).map((v) => v * 0.7),
@@ -64,7 +65,7 @@ export class Woodpecker extends THREE.Group {
       rows: 26, around: 26,
       // Longer, looser feathers over the shoulders cover the front of the wing.
       place: (t, a) => {
-        const shoulder = smoothstep(0.6, 0.68, t) * smoothstep(0.88, 0.8, t) * smoothstep(-0.7, -0.3, Math.cos(a));
+        const shoulder = smoothstep(0.57, 0.65, t) * smoothstep(0.84, 0.76, t) * smoothstep(-0.7, -0.3, Math.cos(a));
         return { len: lerp(lerp(0.14, 0.09, t), 0.17, shoulder), width: 0.36, color: colorAt(t, a), lift: lerp(0.0011, 0.0062, shoulder) };
       },
     }));
@@ -171,7 +172,7 @@ export class Woodpecker extends THREE.Group {
       // Thin dark line from behind the eye to the nape.
       const line = smoothstep(0.1, 0.03, Math.abs(d.y - 0.16 + rag * 0.5 - 0.12 * smoothstep(-0.1, -0.7, d.z))) * smoothstep(0.34, 0.2, d.z) * smoothstep(0.25, 0.45, Math.abs(d.x));
       c = mixRGB(c, BLACK, line * 0.7);
-      c = mixRGB(c, BLACK, smoothstep(-0.66, -0.76, d.z + rag) * smoothstep(-0.45, -0.25, d.y)); // hind neck
+      c = mixRGB(c, BLACK, smoothstep(-0.66, -0.76, d.z + rag) * smoothstep(-0.8, -0.6, d.y)); // hind neck
       c = mixRGB(c, RED, smoothstep(-0.42, -0.5, d.z + rag) * smoothstep(0.3, 0.38, d.y + rag * 0.6) * smoothstep(0.93, 0.86, d.y)); // red patch
       return c;
     };
@@ -244,7 +245,7 @@ export class Woodpecker extends THREE.Group {
       for (const g of [eye, lid]) parts.push(g.applyQuaternion(turn).translate(at.x, at.y, at.z));
     }
     this.head.add(new THREE.Mesh(mergeGeometries(parts), eyes));
-    this.head.position.set(0, 0.0715, 0.111);
+    this.head.position.set(0, 0.0715, 0.119);
     this.add(this.head);
   }
 
