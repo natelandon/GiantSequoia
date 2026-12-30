@@ -19,7 +19,8 @@ import {
 // ---------------------------------------------------------------------------
 
 /** @typedef {'run' | 'sit'} Pose */
-/** @typedef {'ground' | 'climb' | 'perch' | 'descend'} SquirrelActivity */
+/** @typedef {'ground' | 'limb' | 'climb' | 'perch' | 'descend'} SquirrelActivity */
+/** @typedef {{ s: number, speed: number, since: number, left: number }} Gait  metres run, m/s, and while stopped the seconds since it stopped and until it goes */
 
 // Coat colours (sRGB, picked from the photos).
 const OLIVE = [0.52, 0.43, 0.31]; // back, head, outside of the haunches
@@ -440,12 +441,32 @@ function tailHairs(pose, core) {
 // ---------------------------------------------------------------------------
 // The whole animal
 // ---------------------------------------------------------------------------
-const SIT_TIME = 0.6; // s to sit up or drop back to all fours
+const SIT_TIME = 0.22; // s to sit up or drop back to all fours
+const GRIP_TIME = 0.2; // s to spread the legs and flatten against bark, or gather them again
+const CURL_TIME = 0.3; // s for the tail to curl up after a run
+const STRIDE = 0.42; // m covered by one bound
+const SPREAD = 0.5; // rad the legs splay sideways on a trunk
+const FLATTEN = 0.014; // m the body sinks to keep the splayed paws on the bark
 // Head position and pitch (nose down) in each pose.
 const HEAD_AT = {
   run: { position: v3(0, 0.0785, 0.092), pitch: 0.1 },
   sit: { position: v3(0, 0.108, 0.05), pitch: 0.3 },
 };
+
+/** Repeatable pseudo-random number, -1..1, for whole number n. */
+const hash = (n) => 2 * noise01(n * 7.31, n * 3.17, 0.5) - 1;
+
+/** A value that snaps to a new random level every `period` s and holds it: how a wary squirrel looks about. */
+function snapping(t, period, seed) {
+  const n = Math.floor(t / period);
+  return lerp(hash(n - 1 + seed), hash(n + seed), smoothstep(0, 0.12, t - n * period));
+}
+
+/** Tail flicks: a quick burst of jerks each second or so, some skipped. */
+function tailFlick(t) {
+  const n = Math.floor(t / 1.1), x = t - n * 1.1;
+  return hash(n + 40) < -0.35 ? 0 : Math.sin(x * TAU * 5.5) * Math.exp(-x * 6);
+}
 
 export class Squirrel extends THREE.Group {
   /** @type {THREE.Group} tail pivot at the rump (flicks about x) */
@@ -458,36 +479,42 @@ export class Squirrel extends THREE.Group {
   heldCone;
   /** @type {THREE.Mesh[]} meshes whose fur shells are drawn only up close */
   furMeshes;
-  /** Fur-material uniform: 0 = on all fours, 1 = sitting up. */
+  /** Holds every part, so the body can bounce, pitch and stretch over its feet. */
+  #rig = new THREE.Group();
+  /** Fur-material uniforms: 0 = on all fours, 1 = sitting up; and for the tail, 0 = trailing, 1 = curled up. */
   #pose = { value: 0 };
-  /** Progress of the change of pose, 0..1 (eased into #pose). */
+  #tailPose = { value: 0 };
+  /** Progress 0..1 (eased when used) of sitting up, gripping a trunk, and curling the tail. */
   #sitting = 0;
+  #gripping = 0;
+  #curling = 0;
   #lastTime = null;
 
   constructor() {
     super();
-    const fur = (density) => makeFurMaterial({ density, roughness: 1, pose: this.#pose });
+    this.add(this.#rig);
+    const fur = (density, pose = this.#pose) => makeFurMaterial({ density, roughness: 1, pose });
     const body = furMesh(inBothPoses(buildBody), 13, fur(1100));
-    this.add(body);
+    this.#rig.add(body);
 
-    this.tail = this.#buildTail(fur(650));
-    this.add(this.tail);
+    this.tail = this.#buildTail(fur(650, this.#tailPose));
+    this.#rig.add(this.tail);
 
     const legFur = fur(1100);
     for (const side of [-1, 1]) {
       for (const front of [false, true]) this.legs.push(new SquirrelLeg({ side, front, material: legFur }));
     }
-    this.add(...this.legs);
+    this.#rig.add(...this.legs);
 
     this.head = new SquirrelHead();
-    this.add(this.head);
+    this.#rig.add(this.head);
 
     this.heldCone = new THREE.Mesh(makeConeGeometry('close'), new THREE.MeshStandardMaterial({ color: 0x6b7733, roughness: 0.8, vertexColors: true }));
     this.heldCone.position.set(0, 0.0745, 0.0895); // at the mouth, one paw on each end
     this.heldCone.rotation.order = 'ZYX'; // y turns it about its own length
     this.heldCone.rotation.z = Math.PI / 2; // held sideways, like corn on the cob
     this.heldCone.visible = false;
-    this.add(this.heldCone);
+    this.#rig.add(this.heldCone);
 
     this.furMeshes = [body, this.tail.children[0], this.head.skin, ...this.legs.map((l) => l.mesh)];
     this.#applyPose();
@@ -515,36 +542,67 @@ export class Squirrel extends THREE.Group {
   }
 
   /**
-   * Pose the body, tail, legs and held cone for time t (s) during `activity`.
+   * Pose the whole animal for time t (s) during `activity`.
+   *
+   * Its legs are driven by the distance run, not the clock, so they stop dead
+   * when it does. While stopped it looks about in quick jerks and flicks its
+   * tail; on the ground it sits up if it has time.
    * @param {number} t
    * @param {SquirrelActivity} activity
+   * @param {Gait} gait
    * @param {boolean} awake  false at night: no cone in the paws
    */
-  animate(t, activity, awake) {
-    const perched = activity === 'perch';
-    // Sit up or drop to all fours over SIT_TIME; jump straight there on the
-    // first call or if the clock jumps.
+  animate(t, activity, gait, awake) {
+    const feeding = activity === 'perch';
+    const onTrunk = activity === 'climb' || activity === 'descend';
+    const stopped = gait.speed === 0;
+    const alert = activity === 'ground' && stopped && gait.since + gait.left > 0.9;
+    const upright = (feeding || alert) && gait.left > SIT_TIME; // back on all fours in time to go
+
+    // Move toward each pose at its own pace; jump straight there on the first
+    // call or if the clock jumps.
     const dt = this.#lastTime === null ? Infinity : t - this.#lastTime;
     this.#lastTime = t;
-    const step = dt >= 0 && dt < 0.5 ? dt / SIT_TIME : 1;
-    this.#sitting = clamp(this.#sitting + (perched ? step : -step), 0, 1);
-    const k = smoothstep(0, 1, this.#sitting);
-    this.#pose.value = k;
+    const toward = (value, on, time) => clamp(value + (on ? 1 : -1) * (dt >= 0 && dt < 0.5 ? dt / time : 1), 0, 1);
+    this.#sitting = toward(this.#sitting, upright, SIT_TIME);
+    this.#gripping = toward(this.#gripping, onTrunk, GRIP_TIME);
+    this.#curling = toward(this.#curling, stopped, CURL_TIME);
+    const sit = smoothstep(0, 1, this.#sitting), grip = smoothstep(0, 1, this.#gripping), curl = smoothstep(0, 1, this.#curling);
+    this.#pose.value = sit;
+    this.#tailPose.value = Math.max(sit, curl * 0.6);
     this.#applyPose();
 
-    // Tail: quick flicks while feeding, a gentle sway otherwise.
-    this.tail.rotation.x = lerp(Math.sin(t * 3) * 0.08, Math.sin(t * 9) * 0.05 * (0.5 + 0.5 * Math.sin(t * 0.9)), k);
-    // Bounding gait: hind legs together, then forelegs. Still while feeding.
-    const gaitSpeed = activity === 'ground' ? 16 : 11;
+    // Bounding: hind legs drive together while the forelegs reach, the body
+    // stretches out in the air, then bunches up as the hind feet swing past.
+    const run = smoothstep(0, 1.2, gait.speed) * (1 - sit);
+    const phase = (gait.s / STRIDE) * TAU;
+    const reach = Math.sin(phase); // 1 = stretched out, -1 = bunched up
+    this.#rig.position.y = run * (0.5 + 0.5 * reach) * lerp(0.022, 0.005, grip) - grip * FLATTEN * (1 - sit);
+    this.#rig.rotation.x = run * Math.cos(phase) * lerp(-0.13, -0.04, grip);
+    this.#rig.scale.set(1, 1 - 0.05 * run * reach, 1 + 0.09 * run * reach);
     for (const l of this.legs) {
-      const phase = t * gaitSpeed + (l.front ? Math.PI : 0) + l.side * 0.25;
-      l.rotation.x = Math.sin(phase) * (l.front ? 0.6 : 0.55) * (1 - k);
+      const swing = Math.sin(phase + l.side * 0.22) * (l.front ? -0.8 : lerp(0.85, 0.42, grip)); // shorter when splayed, so the thighs stay under the back
+      // Clinging still: forelegs reaching ahead, hind legs stretched out behind.
+      const cling = grip * (1 - run) * (l.front ? -0.3 : 0.35);
+      l.rotation.x = (run * swing + cling) * (1 - sit);
+      l.rotation.z = l.side * SPREAD * grip * (1 - sit);
     }
-    // Feeding: gnaw in short bursts, turning the cone between them.
-    const gnawing = Math.max(0, Math.sin(t * 1.7));
-    this.head.rotation.x += k * gnawing * Math.sin(t * 26) * 0.025;
-    this.heldCone.visible = awake && this.#sitting > 0.9;
-    this.heldCone.rotation.y = t * 0.8;
+
+    // Tail: streams behind on the run, curls up and flicks when stopped.
+    const flick = tailFlick(t) * curl * (feeding ? 0.12 : 0.3);
+    this.tail.rotation.x = flick + run * (0.1 - 0.16 * Math.cos(phase - 0.9)) + grip * curl * 0.15;
+    this.tail.rotation.y = curl * 0.12 * snapping(t, 1.7, 9) + run * 0.06 * Math.sin(phase * 0.5);
+
+    // Head: level and steady on the run; watchful when stopped, lifted clear of
+    // the bark on a trunk, most of all head-down.
+    const gnawing = feeding ? sit * Math.max(0, Math.sin(t * 1.7)) : 0; // in short bursts
+    const watch = curl * (feeding ? 0.25 * (1 - gnawing) : 1);
+    const lift = activity === 'descend' ? 0.55 : activity === 'climb' ? 0.25 : 0.05;
+    this.head.rotation.x += gnawing * Math.sin(t * 26) * 0.025 - watch * (lift + 0.1 * snapping(t, 0.83, 3)) - this.#rig.rotation.x * 0.7;
+    this.head.rotation.y = watch * 0.5 * snapping(t, 0.7, 0);
+    this.head.rotation.z = watch * 0.12 * snapping(t, 0.7, 20);
+    this.heldCone.visible = awake && feeding && this.#sitting > 0.9;
+    this.heldCone.rotation.y = t * 0.8; // turned between bites
   }
 
   /** Draw the fur shells (true) or only the skin and long hairs (false, far away). */
