@@ -62,7 +62,7 @@ Click "Seasons & wildlife" in the toolbar, or the button on the *Where Sequoias 
 - **Day/night.** The sun follows the real solar path for Giant Forest's latitude (36.5° N) on a solstice or equinox day, so it sits low in winter and high in summer. Scrub the time slider or play a day (one day per minute). At night you see stars and moonlight, the shadows switch to the moon, and the animals rest.
 - **Wildlife** (all animated; "Find" flies to and follows each one):
   - *Douglas squirrel.* Forages on the ground, climbs the trunk to a limb, runs out along the branch to cut cones at its tip (they drop to the forest floor), then runs down the trunk head-first.
-  - *White-headed woodpecker.* Hitches up the trunk in short hops and drums on the bark.
+  - *White-headed woodpecker.* Hitches up the trunk a few quick hops at a time, then stops to hammer the bark with its whole body, propped on its tail.
   - *Longhorn cone beetle* (shown 2.5× life size). Crawls on a fallen cone; its larvae open cones and release seeds without fire.
   - *Ravens.* Circle the crown.
 
@@ -145,7 +145,7 @@ Where sources disagree (bark thickness, number of groves, tallest tree), the tex
 
 - Animal photos in the Seasons & wildlife panel (`public/images/`), all from Wikimedia Commons: Douglas squirrel by Toffel (public domain); white-headed woodpecker by Adam Jackson (CC0); *Phymatodes nitidus* by Junkyardsparkle (CC0); common raven by Mykola Swarnyk ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each credit is also shown under its photo.
 - Terrain (`src/terrain.js`) is procedural: a flat grove floor, forested hills and a granite crest with snowfields, standing in for the Sierra Nevada's western slope.
-- Animals (`src/squirrel.js`, `src/woodpecker.js`, `src/beetle.js`, `src/raven.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped. The squirrel's body and legs are sculpted, painted and rigged in Blender by `scripts/build-squirrel.py`; its movement is timed from National Park Service footage of Douglas squirrels at Mount Rainier.
+- Animals (`src/squirrel.js`, `src/woodpecker.js`, `src/beetle.js`, `src/raven.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped. The squirrel's body and legs are sculpted, painted and rigged in Blender by `scripts/build-squirrel.py`; its movement is timed from National Park Service footage of Douglas squirrels at Mount Rainier. The woodpecker's rocking, blows and hops are timed from videos of wild white-headed woodpeckers.
 
 - Textures: [Poly Haven](https://polyhaven.com) *Metasequoia Bark* and *Forest Ground 04* (colour map only), CC0.
 - [N8AO](https://github.com/N8python/n8ao) ambient occlusion, ISC.
