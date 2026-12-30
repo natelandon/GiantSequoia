@@ -443,36 +443,45 @@ class SquirrelBehaviour {
   }
 }
 
-/** Woodpecker: hitch up the bark in short hops, pecking between hops. */
+/** Woodpecker: hitch up the bark a few quick hops at a time, then stop and work one spot. */
 class WoodpeckerBehaviour {
   static THETA = Math.PI / 2 - 0.45;
-  static LOOP = 42; // s
-  static CLIMB = 36; // s of climbing before swooping back down
-  static HOP = 2.4; // s between hops
-  static STANCE = 0.002; // m the model stands off the bark, so its feet rest on it
-  static LANDINGS = Math.round(WoodpeckerBehaviour.CLIMB / WoodpeckerBehaviour.HOP);
+  static STOPS = 8; // spots it works on the way up
+  static HOPS = 3; // hops from one spot to the next
+  static STAY = 4.5; // s from leaving one spot to leaving the next
+  static HOP_EVERY = 0.45; // s between hops
+  static HOP_TIME = 0.17; // s in the air
+  static RISE = 0.1375; // m up the trunk per hop, about half its length
+  static CLIMB = WoodpeckerBehaviour.STOPS * WoodpeckerBehaviour.STAY; // s of climbing before swooping back down
+  static LOOP = WoodpeckerBehaviour.CLIMB + 6; // s
+  static STANCE = -0.002; // m the model stands off the bark, so its toes rest on it
+  static LANDINGS = WoodpeckerBehaviour.STOPS * WoodpeckerBehaviour.HOPS;
 
   /** @type {Woodpecker} */
   animal = new Woodpecker();
 
   /** Lift and normal of the visible bark at each landing (k = 0..1 along the climb). */
   #bark;
-  /** Height (m) of the bark where the bill lands, at each landing, above the plane the bird stands on. */
-  #drumBark;
+  /** Heights (m) of the bark under the bill, feet and tail at each landing, above the ideal bark plane there. */
+  #contacts;
 
   constructor(parent, trunkMesh) {
     parent.add(this.animal);
     const { LANDINGS } = WoodpeckerBehaviour;
     this.#bark = sampleSurface(trunkMesh, (k) => WoodpeckerBehaviour.#landing(k * LANDINGS), LANDINGS);
-    this.#drumBark = Array.from({ length: LANDINGS + 1 }, (_, n) => this.#barkUnderBill(trunkMesh, n));
+    this.#contacts = Array.from({ length: LANDINGS + 1 }, (_, n) => {
+      this.#stand(this.#perch(n, 0));
+      const { bill, feet, tail } = this.animal.contacts;
+      return { bill: this.#barkAt(trunkMesh, bill), feet: this.#barkAt(trunkMesh, feet), tail: this.#barkAt(trunkMesh, tail) };
+    });
   }
 
-  #barkUnderBill(trunkMesh, n) {
+  /** Height (m) of the bark `along` metres up the trunk from where the bird stands, above its feet. */
+  #barkAt(trunkMesh, along) {
     const REACH = 0.12;
-    this.#stand(this.#perch(n, WoodpeckerBehaviour.STANCE));
     this.animal.updateWorldMatrix(true, false);
     const up = UP.clone().transformDirection(this.animal.matrixWorld), forward = new THREE.Vector3(0, 0, 1).transformDirection(this.animal.matrixWorld);
-    const from = this.animal.getWorldPosition(new THREE.Vector3()).addScaledVector(forward, this.animal.strikeZ).addScaledVector(up, REACH);
+    const from = this.animal.getWorldPosition(new THREE.Vector3()).addScaledVector(forward, along).addScaledVector(up, REACH);
     const hit = new THREE.Raycaster(from, up.negate(), 0, REACH * 2).intersectObject(trunkMesh, false)[0];
     return hit ? REACH - hit.distance : 0;
   }
@@ -491,28 +500,34 @@ class WoodpeckerBehaviour {
 
   /** Ideal bark point and normal at landing n (fractions are part-way through a hop). */
   static #landing(n) {
-    const spot = (i) => WoodpeckerBehaviour.THETA + Math.sin(i * 1.7) * 0.05; // hops a little to either side
+    const spot = (i) => WoodpeckerBehaviour.THETA + Math.sin(i * 0.6) * 0.05; // wanders from side to side as it climbs
     const i = Math.floor(n);
-    const th = lerp(spot(i), spot(i + 1), n - i), y = 8.78 + n * 0.22;
+    const th = lerp(spot(i), spot(i + 1), n - i), y = 8.78 + n * WoodpeckerBehaviour.RISE;
     return { pos: trunkSurfacePoint(th, y), up: trunkNormal(th, y) };
   }
 
-  /** Position, heading, body-up, bark under the bill and whether it is pecking at time t (s) within the loop. */
+  /** Where the bird is and what it is doing at time t (s) within the loop. */
   #pose(t) {
-    const { CLIMB, HOP, LANDINGS } = WoodpeckerBehaviour;
-    const hops = Math.floor(t / HOP), inCycle = t - hops * HOP;
-    let n, out = WoodpeckerBehaviour.STANCE, hop = 0;
-    if (t < CLIMB) {
-      hop = Math.min(1, inCycle / 0.25);
-      n = hops + ease(hop);
-      out += Math.sin(hop * Math.PI) * 0.02;
-    } else {
+    const { CLIMB, STAY, HOPS, HOP_EVERY, HOP_TIME, LANDINGS, STANCE, LOOP } = WoodpeckerBehaviour;
+    if (t >= CLIMB) {
       // Swoop back down to where it started.
-      const u = ease(Math.min(1, (t - CLIMB) / (WoodpeckerBehaviour.LOOP - CLIMB)));
-      n = LANDINGS * (1 - u);
-      out += Math.sin(u * Math.PI) * 2.5;
+      const u = ease(Math.min(1, (t - CLIMB) / (LOOP - CLIMB)));
+      const stand = STANCE + lerp(this.#contacts[LANDINGS].feet, this.#contacts[0].feet, u);
+      return this.#perch(LANDINGS * (1 - u), stand + Math.sin(u * Math.PI) * 2.5);
     }
-    return { ...this.#perch(n, out), bark: this.#drumBark[Math.round(n)], pecking: t < CLIMB && inCycle > 0.6 && inCycle < 2.0 };
+    const stop = Math.floor(t / STAY), since = t - stop * STAY;
+    const hops = Math.min(HOPS - 1, Math.floor(since / HOP_EVERY));
+    const hop = Math.min(1, (since - hops * HOP_EVERY) / HOP_TIME);
+    const n = stop * HOPS + hops + ease(hop);
+    const from = this.#contacts[Math.floor(n)], to = this.#contacts[Math.ceil(n)], k = n - Math.floor(n);
+    const under = (part) => lerp(from[part], to[part], k), stand = STANCE + under('feet');
+    const landed = (HOPS - 1) * HOP_EVERY + HOP_TIME;
+    return {
+      ...this.#perch(n, stand + Math.sin(hop * Math.PI) * 0.015),
+      hop, spot: stop,
+      bark: { bill: under('bill') - stand, tail: under('tail') - stand },
+      working: since > landed ? since - landed : -1, stay: STAY - landed,
+    };
   }
 
   update(dt, t, daylight) {
@@ -520,7 +535,7 @@ class WoodpeckerBehaviour {
     wp.visible = daylight > 0.2; // diurnal: rests at night
     const pose = this.#pose(loopTime(t, WoodpeckerBehaviour.LOOP));
     this.#stand(pose);
-    wp.animate(t, pose.pecking, pose.bark);
+    wp.animate(t, pose);
   }
 
   focusFrame() {

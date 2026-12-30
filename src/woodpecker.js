@@ -13,13 +13,26 @@ const RED = [0.76, 0.12, 0.07];
 const BILL = [0.25, 0.25, 0.27];
 const LENGTH = 0.22; // bill tip to tail tip (m)
 
-// Drumming, in the model's own units (before it is scaled to LENGTH).
-const HEAD = V(0, 0.0715, 0.119); // head pivot when upright
+// Joints, in the model's own units (before it is scaled to LENGTH). The feet
+// hold still and the tail props against the bark; the body rocks between them.
+const RUMP = V(0, 0.034, -0.05); // the body rocks, and the tail hinges, about this
+const NECK = V(0, 0.065, 0.084); // base of the neck
+const HEAD = V(0, 0.0715, 0.119); // head pivot
+const FEET = 0.033; // how far up (z) the feet grip
+const TAIL_TIP = V(0, 0.003, -0.132);
 const BILL_TIP = V(0, -0.0036, 0.0445); // from the head pivot
-const STRIKE_TILT = 1.15; // rad the head is tipped toward the bark as the bill lands
 const BITE = 0.0012; // how far the tip sinks into the bark
-const LEAN = 0.03; // how far the head moves toward the bark at full lean
-const LEAN_FROM = 0.02; // the body bends from here (z) up; the feet stay put
+
+// Poses, timed and measured from video of wild birds. Angles in radians:
+// `lean` tips the body away from the bark, `neck` bends the neck toward it,
+// `bill` is the bill's angle from straight up the trunk (PI / 2 = square to the
+// bark), `yaw` turns the head to the bird's left.
+const BACK = { lean: 0.42, neck: -0.05, bill: 1.2, yaw: 0 }; // drawn back, about to strike
+const HIT = { lean: 0, neck: 0.25, bill: 1.36, yaw: 0 }; // bill in the bark; `lean` is solved to reach it
+const BLOW = 0.21; // s from one strike to the next
+const mixPose = (a, b, k) => ({ lean: lerp(a.lean, b.lean, k), neck: lerp(a.neck, b.neck, k), bill: lerp(a.bill, b.bill, k), yaw: lerp(a.yaw, b.yaw, k) });
+/** Repeatable random number 0..1 for a whole number n. */
+const chance = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
 /**
  * White-headed woodpecker, Dryobates albolarvatus (male), ~22 cm, clinging to
@@ -31,41 +44,76 @@ const LEAN_FROM = 0.02; // the body bends from here (z) up; the feet stay put
  * the bark (the bird's back), +x = the bird's left.
  */
 export class Woodpecker extends THREE.Group {
-  /** @type {THREE.Group} head pivot (nods about x to peck) */
+  /** @type {THREE.Group} head pivot, carried by the neck */
   head = new THREE.Group();
-  #peck = 0; // 0 = looking up the trunk, 1 = bill at the bark
-  #body; // mesh whose one morph target leans the neck and shoulders to the bark
-  #lastTime = 0;
+  #bones = { feet: new THREE.Bone(), body: new THREE.Bone(), neck: new THREE.Bone(), tail: new THREE.Bone() };
 
   constructor() {
     super();
     const plumage = featherMaterial({ roughness: 0.62, bumpScale: 0.35 });
     const horn = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 });
     const eyes = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08 });
-    const feathers = [], bare = [];
+    const feathers = [], tail = [], thighs = [], bare = [];
     this.#buildBody(feathers);
-    this.#buildTail(feathers);
+    this.#buildTail(tail);
     for (const side of [-1, 1]) {
       this.#buildWing(side, feathers);
-      this.#buildFoot(side, bare);
+      this.#buildFoot(side, thighs, bare);
     }
-    this.#body = shadowMesh(addLean(mergeGeometries(feathers)), plumage.clone());
-    this.add(this.#body, shadowMesh(mergeGeometries(bare), horn));
     this.#buildHead(plumage, horn, eyes);
+    const leg = (x, y) => ['feet', 'body', smoothstep(0.009, 0.034, y)]; // stretches as the body rocks
+    this.#rig([
+      [mergeGeometries(feathers), plumage, (x, y, z) => ['body', 'neck', smoothstep(0.076, 0.1, z)]],
+      [mergeGeometries(tail), plumage, () => ['tail', 'tail', 0]],
+      [mergeGeometries(thighs), plumage, leg],
+      [mergeGeometries(bare), horn, leg],
+    ]);
     const box = new THREE.Box3().setFromObject(this);
     this.scale.setScalar(LENGTH / (box.max.z - box.min.z));
   }
 
+  /** Hang the parts on the joints. Each part's `weigh` gives two bones and how far (0..1) a point follows the second. */
+  #rig(parts) {
+    const { feet, body, neck, tail } = this.#bones;
+    body.position.copy(RUMP);
+    tail.position.copy(RUMP);
+    neck.position.copy(NECK).sub(RUMP);
+    this.head.position.copy(HEAD).sub(NECK);
+    this.add(feet);
+    feet.add(body, tail);
+    body.add(neck);
+    neck.add(this.head);
+    this.updateMatrixWorld(true);
+    const names = Object.keys(this.#bones);
+    const skeleton = new THREE.Skeleton(Object.values(this.#bones));
+    for (const [geometry, material, weigh] of parts) {
+      const p = geometry.attributes.position, index = [], weight = [];
+      for (let i = 0; i < p.count; i++) {
+        const [a, b, k] = weigh(p.getX(i), p.getY(i), p.getZ(i));
+        index.push(names.indexOf(a), names.indexOf(b), 0, 0);
+        weight.push(1 - k, k, 0, 0);
+      }
+      geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4));
+      geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+      const mesh = new THREE.SkinnedMesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.boundingSphere = new THREE.Sphere(V(0, 0.05, 0), 0.2); // holds in every pose
+      this.add(mesh);
+      mesh.bind(skeleton, new THREE.Matrix4());
+    }
+  }
+
   #buildBody(out) {
-    // The neck narrows and closes inside the skull, so the back of the head stays in view.
-    const R = curve1([[0, 0.009], [0.13, 0.019], [0.36, 0.0295], [0.57, 0.0305], [0.74, 0.0245], [0.86, 0.0182], [0.94, 0.0138], [1, 0.007]]);
-    // White throat, running a little way down the breast; black everywhere else.
+    // The neck runs up into the skull from below and behind, under the red patch.
+    const R = curve1([[0, 0.009], [0.13, 0.019], [0.36, 0.0295], [0.57, 0.0305], [0.74, 0.0258], [0.86, 0.0208], [0.94, 0.0178], [1, 0.011]]);
+    // White throat, ending in a round bib on the upper breast; the nape is black up to the head.
     const colorAt = (t, a) => {
-      const breast = -Math.cos(a) * 0.12; // the white reaches further down in front
-      return mixRGB(BLACK, WHITE, smoothstep(0.985, 1.0, t + breast + 0.02 * noise01(t * 40, a * 5, 1)));
+      const front = -Math.cos(a);
+      const edge = lerp(0.97, 0.8, smoothstep(-0.4, 0.9, front)) + 0.012 * (noise01(t * 40, a * 5, 1) - 0.5);
+      return mixRGB(BLACK, WHITE, smoothstep(edge, edge + 0.012, t) * smoothstep(-0.5, -0.35, front));
     };
     this.body = loft({
-      spine: [V(0, 0.03, -0.06), V(0, 0.042, -0.025), V(0, 0.052, 0.018), V(0, 0.06, 0.055), V(0, 0.065, 0.082), V(0, 0.0672, 0.108)],
+      spine: [V(0, 0.03, -0.06), V(0, 0.042, -0.025), V(0, 0.052, 0.018), V(0, 0.06, 0.055), V(0, 0.0665, 0.082), V(0, 0.0735, 0.112)],
       rows: 40, radial: 28,
       radius: (t, a) => [R(t) * 0.94, R(t) * (Math.cos(a) < 0 ? 0.92 : 1)],
       color: (t, a) => colorAt(t, a).map((v) => v * 0.7),
@@ -76,7 +124,7 @@ export class Woodpecker extends THREE.Group {
       // Longer, looser feathers over the shoulders cover the front of the wing.
       place: (t, a) => {
         const shoulder = smoothstep(0.57, 0.65, t) * smoothstep(0.84, 0.76, t) * smoothstep(-0.7, -0.3, Math.cos(a));
-        return { len: lerp(lerp(0.14, 0.09, t), 0.17, shoulder), width: 0.36, color: colorAt(t, a), lift: lerp(0.0011, 0.0062, shoulder) };
+        return { len: lerp(lerp(0.14, 0.09, t) - 0.03 * smoothstep(0.78, 0.86, t), 0.17, shoulder), width: 0.36, color: colorAt(t, a), lift: lerp(0.0011, 0.0062, shoulder) };
       },
     }));
   }
@@ -153,11 +201,11 @@ export class Woodpecker extends THREE.Group {
   }
 
   /** Feathered thigh, short scaly shank, and two toes forward and two back, hooked into the bark. */
-  #buildFoot(side, out) {
+  #buildFoot(side, thighs, out) {
     const SCALE = [0.33, 0.34, 0.33];
-    const ankle = V(side * 0.025, 0.0075, 0.012);
-    out.push(sweep({ points: [V(side * 0.014, 0.036, 0.004), V(side * 0.021, 0.024, -0.002), V(side * 0.025, 0.014, 0.002)], rows: 8, radial: 12, ring: (t) => [lerp(0.0095, 0.0035, t), lerp(0.0095, 0.0035, t)], side: V(1, 0, 0), color: BLACK }));
-    out.push(sweep({ points: [V(side * 0.0245, 0.017, 0.0), V(side * 0.0255, 0.012, 0.006), ankle], rows: 8, radial: 8, ring: () => [0.0018, 0.002], color: (t) => SCALE.map((v) => v * (0.85 + 0.25 * (Math.sin(t * 40) > 0 ? 1 : 0))) }));
+    const ankle = V(side * 0.028, 0.0075, FEET); // gripping up beside the breast
+    thighs.push(sweep({ points: [V(side * 0.015, 0.037, -0.004), V(side * 0.022, 0.025, 0.002), V(side * 0.0262, 0.0165, 0.013)], rows: 8, radial: 12, ring: (t) => { const r = lerp(0.0115, 0.0021, t ** 0.8); return [r, r]; }, side: V(1, 0, 0), color: BLACK.map((v) => v * 0.7) }));
+    out.push(sweep({ points: [V(side * 0.0258, 0.0175, 0.011), V(side * 0.0275, 0.0115, 0.021), ankle], rows: 8, radial: 8, ring: () => [0.0018, 0.002], color: (t) => SCALE.map((v) => v * (0.85 + 0.25 * (Math.sin(t * 40) > 0 ? 1 : 0))) }));
     for (const [dx, dz, len] of [[0.25, 1, 0.017], [-0.3, 1, 0.0145], [1, -0.35, 0.016], [-0.15, -1, 0.0085]]) {
       const d = V(side * dx, 0, dz).normalize();
       const at = (along, y) => ankle.clone().addScaledVector(d, along).setY(y);
@@ -181,8 +229,8 @@ export class Woodpecker extends THREE.Group {
       let c = mixRGB(WHITE, 0.8, 0.25 * noise01(d.x * 14, d.y * 14, d.z * 14));
       // Thin dark line from behind the eye to the nape.
       const line = smoothstep(0.1, 0.03, Math.abs(d.y - 0.16 + rag * 0.5 - 0.12 * smoothstep(-0.1, -0.7, d.z))) * smoothstep(0.34, 0.2, d.z) * smoothstep(0.25, 0.45, Math.abs(d.x));
-      c = mixRGB(c, BLACK, line * 0.7);
-      c = mixRGB(c, BLACK, smoothstep(-0.66, -0.76, d.z + rag) * smoothstep(-0.8, -0.6, d.y)); // hind neck
+      c = mixRGB(c, BLACK, line * 0.35);
+      c = mixRGB(c, BLACK, smoothstep(-0.46, -0.56, d.z + rag)); // nape
       c = mixRGB(c, RED, smoothstep(-0.42, -0.5, d.z + rag) * smoothstep(0.3, 0.38, d.y + rag * 0.6) * smoothstep(0.93, 0.86, d.y)); // red patch
       return c;
     };
@@ -255,53 +303,77 @@ export class Woodpecker extends THREE.Group {
       for (const g of [eye, lid]) parts.push(g.applyQuaternion(turn).translate(at.x, at.y, at.z));
     }
     this.head.add(new THREE.Mesh(mergeGeometries(parts), eyes));
-    this.head.position.copy(HEAD);
-    this.add(this.head);
   }
 
-  /** Distance up the trunk (m) from the bird's origin to where its bill lands. */
-  get strikeZ() {
-    return this.scale.z * (HEAD.z + BILL_TIP.z * Math.cos(STRIKE_TILT) + BILL_TIP.y * Math.sin(STRIKE_TILT));
+  /** Distances up the trunk (m) from the bird's origin to where its bill lands, its feet grip and its tail rests. */
+  get contacts() {
+    return { bill: this.scale.z * billTip(HIT).z, feet: this.scale.z * FEET, tail: this.scale.z * TAIL_TIP.z };
   }
 
   /**
-   * Pose the head for time t (s): lean in and drum on the bark while pecking,
-   * else look up the trunk, glancing about. `bark` is the height (m) of the
-   * bark where the bill lands, above the plane the bird stands on.
+   * Pose the bird for time t (s). `working` is how long (s) it has been at work
+   * on this spot, or -1 while it travels, and `stay` how long it will be there;
+   * `spot` is any whole number, and varies the rhythm; `hop` runs 0..1 through a hop. `bark` gives the height (m) of
+   * the bark under the bill and under the tail, above the plane it stands on.
    */
-  animate(t, pecking, bark = 0) {
-    const dt = clamp(t - this.#lastTime, 0, 0.1);
-    this.#lastTime = t;
-    this.#peck += ((pecking ? 1 : 0) - this.#peck) * (1 - Math.exp(-dt * 14));
-    const k = this.#peck;
-    const strike = Math.max(0, Math.sin(t * 38)) ** 2;
-    // Lean that puts the bill tip just inside the bark at the end of each stroke.
-    const contact = HEAD.y + BILL_TIP.y * Math.cos(STRIKE_TILT) - BILL_TIP.z * Math.sin(STRIKE_TILT);
-    const lean = k * (contact - bark / this.scale.y + BITE) * lerp(0.6, 1, strike);
-    this.#body.morphTargetInfluences[0] = lean / LEAN;
-    this.head.rotation.x = lerp(-0.12, lerp(0.8, STRIKE_TILT, strike), k);
-    this.head.rotation.y = (1 - k) * 0.35 * Math.sin(t * 0.9) * Math.sin(t * 0.37);
-    this.head.position.y = HEAD.y - lean;
+  animate(t, { working = -1, stay = 0, spot = 0, hop = 1, bark = { bill: 0, tail: 0 } }) {
+    const idle = glancing(t);
+    const pose = working < 0 ? idle : pecking(working, stay, spot, idle, reaching(bark.bill / this.scale.y));
+    const spring = Math.sin(clamp(hop, 0, 1) * Math.PI); // folds in toward the bark as it springs
+    const { body, neck, tail } = this.#bones;
+    body.rotation.x = -(pose.lean - 0.06 * spring);
+    neck.rotation.x = pose.neck;
+    this.head.rotation.set(pose.bill + pose.lean - 0.06 * spring - pose.neck, pose.yaw, 0);
+    // The tail stays pressed to the bark while the body rocks, and lifts during a hop.
+    tail.rotation.x = clamp((bark.tail / this.scale.y - TAIL_TIP.y + 0.001) / (RUMP.z - TAIL_TIP.z), -0.3, 0.3) + 0.1 * spring;
+  }
+}
+
+/** Where a pose puts the tip of the bill (model units). */
+function billTip({ lean, neck, bill }) {
+  const turn = (v, a) => v.applyAxisAngle(V(1, 0, 0), a);
+  return RUMP.clone().add(turn(NECK.clone().sub(RUMP), -lean)).add(turn(HEAD.clone().sub(NECK), neck - lean)).add(turn(BILL_TIP.clone(), bill));
+}
+
+/** The striking pose with the body leant so the bill just sinks into bark at height y. */
+function reaching(y) {
+  const pose = { ...HIT };
+  for (let i = 0; i < 4; i++) pose.lean -= (billTip(pose).y - (y - BITE)) / (HEAD.z - RUMP.z);
+  return pose;
+}
+
+/** Between blows: bill toward the bark, the head snapping from one thing to look at to the next. */
+function glancing(t) {
+  const EVERY = 0.7;
+  const n = Math.floor(t / EVERY), k = smoothstep(0, 0.09, t - n * EVERY);
+  const look = (i) => {
+    const away = chance(i) < 0.3; // now and then a look out over its shoulder
+    return { lean: 0.05 + 0.05 * chance(i + 0.2), neck: 0.08, bill: away ? 0.95 : lerp(1.1, 1.4, chance(i + 0.4)), yaw: (chance(i + 0.6) - 0.5) * (away ? 2 : 0.5) };
+  };
+  return mixPose(look(n - 1), look(n), k);
+}
+
+/** At work: a few whole-body blows, a pause to look, then a few more. */
+function pecking(working, stay, spot, idle, hit) {
+  let start = 0.35;
+  for (let bout = spot * 20; ; bout++) {
+    const blows = 3 + Math.floor(chance(bout) * 4), length = blows * BLOW, SETTLE = 0.16;
+    if (working < start || start + length + SETTLE > stay) return idle; // no time to finish another bout
+    if (working < start + length) {
+      const n = Math.floor((working - start) / BLOW), u = (working - start) / BLOW - n;
+      const strike = { ...hit, yaw: 0.1 * (chance(bout * 7 + n) - 0.5) };
+      const from = n ? { ...hit, yaw: 0.1 * (chance(bout * 7 + n - 1) - 0.5) } : idle;
+      const back = mixPose(hit, BACK, lerp(0.6, 1, chance(bout * 7 + n + 0.5))); // some blows are lighter
+      // Draw back, hang for a moment, slam in, and stay in the bark for an instant.
+      return u < 0.6 ? mixPose(from, back, smoothstep(0, 0.45, u)) : mixPose(back, strike, clamp((u - 0.6) / 0.2, 0, 1) ** 2);
+    }
+    if (working < start + length + SETTLE) return mixPose({ ...hit, yaw: 0.1 * (chance(bout * 7 + blows - 1) - 0.5) }, idle, smoothstep(0, SETTLE, working - start - length));
+    start += length + lerp(0.4, 0.9, chance(bout + 0.5));
   }
 }
 
 /** Direction of the eye from the centre of the skull. */
 const EYE = V(0.84, 0.2, 0.5).normalize();
-
-/** Morph target that bends everything above LEAN_FROM toward the bark, by LEAN at the head. */
-function addLean(geometry) {
-  const p = geometry.attributes.position, n = geometry.attributes.normal, reach = HEAD.z - LEAN_FROM, POWER = 1.6;
-  const move = new Float32Array(p.count * 3), turn = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const s = Math.max(0, p.getZ(i) - LEAN_FROM) / reach;
-    move[i * 3 + 1] = -LEAN * s ** POWER;
-    turn[i * 3 + 2] = ((LEAN * POWER) / reach) * s ** (POWER - 1) * n.getY(i);
-  }
-  geometry.morphTargetsRelative = true;
-  geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(move, 3)];
-  geometry.morphAttributes.normal = [new THREE.Float32BufferAttribute(turn, 3)];
-  return geometry;
-}
 
 /** Drop the fur attributes so a loft can be merged with plain coloured parts. */
 function tidy(geometry) {
