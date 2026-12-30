@@ -17,7 +17,7 @@ export { sunDirection };
 export const SEASONS = {
   spring: {
     label: 'Spring', day: 80, snow: 0.14, wet: 0.65,
-    foliage: [1.04, 1.1, 0.9], ground: [0.85, 0.86, 0.8],
+    foliage: [1.04, 1.1, 0.9], ground: [0.92, 0.88, 0.72],
     particles: { kind: 'pollen', color: 0xe8d27a, count: 1400, fall: 0.12, size: 0.05 },
     title: 'Spring: snowmelt and new growth',
     text: 'As the snowpack melts, meltwater soaks the shallow roots, and new shoots appear at the branch tips. In late winter or spring, tiny pollen cones on the branch tips release clouds of yellow pollen.',

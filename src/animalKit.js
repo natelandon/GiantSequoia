@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { noise3, mulberry32, lerp, easeSmooth } from './util.js';
+import { noise3, mulberry32, lerp, easeSmooth, paintContext } from './util.js';
 import { NOISE3 } from './glsl.js';
 
 // ---------------------------------------------------------------------------
@@ -132,6 +132,98 @@ export function loft({ spine, rows = 40, radial = 24, radius, color, furLen, com
     n.setXYZ(b, w.x, w.y, w.z);
   }
   return { geometry: g, pointAt, curve };
+}
+
+// ---------------------------------------------------------------------------
+// Limbs, digits, straps and other tapering solids, with vertex colours.
+// ---------------------------------------------------------------------------
+
+/**
+ * Sweep a cross-section along a curve through `points`.
+ * ring(t, a) -> [half-width along `side`, half-width along the normal];
+ * the point at angle a is normal*cos(a) + side*sin(a). `side` is a vector or a
+ * function of t; it is kept square to the curve. Ends are capped flat.
+ */
+export function sweep({ points, rows = 16, radial = 16, ring, side = new THREE.Vector3(1, 0, 0), color }) {
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const len = curve.getLength();
+  const pos = [], uv = [], col = [], idx = [];
+  const P = new THREE.Vector3(), T = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3(), v = new THREE.Vector3();
+  const tint = typeof color === 'function' ? color : () => color;
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    curve.getPointAt(t, P);
+    curve.getTangentAt(t, T);
+    S.copy(typeof side === 'function' ? side(t) : side).addScaledVector(T, -S.dot(T)).normalize();
+    N.crossVectors(T, S);
+    for (let i = 0; i <= radial; i++) {
+      const a = ((i % radial) / radial) * TAU;
+      const [rs, rn] = ring(t, a);
+      v.copy(P).addScaledVector(N, Math.cos(a) * rn).addScaledVector(S, Math.sin(a) * rs);
+      pos.push(v.x, v.y, v.z);
+      uv.push((i / radial) * TAU * Math.max(rs, rn), t * len); // metres, so cloth weave keeps its size
+      pushSRGB(col, tint(t, a, v));
+    }
+  }
+  const row = radial + 1;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < radial; i++) {
+      const p = j * row + i, q = p + row;
+      idx.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+  }
+  const g = coloredGeometry(pos, uv, col, idx);
+  weldSeam(g, rows, radial);
+  return mergeGeometries([g, cap(g, 0, radial, false), cap(g, rows * row, radial, true)]);
+}
+
+/** An indexed geometry with vertex colours and computed normals. */
+export function coloredGeometry(pos, uv, col, idx) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Average the normals of the first and last vertex of each ring (same place). */
+export function weldSeam(g, rows, radial) {
+  const n = g.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let j = 0; j <= rows; j++) {
+    const p = j * (radial + 1), q = p + radial;
+    a.fromBufferAttribute(n, p).add(b.fromBufferAttribute(n, q)).normalize();
+    n.setXYZ(p, a.x, a.y, a.z);
+    n.setXYZ(q, a.x, a.y, a.z);
+  }
+}
+
+/** A flat disc closing the ring of `g` that starts at vertex `first`. */
+function cap(g, first, radial, atEnd) {
+  const pos = [], uv = [], col = [], idx = [], c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i < radial; i++) {
+    v.fromBufferAttribute(g.attributes.position, first + i);
+    c.addScaledVector(v, 1 / radial);
+    pos.push(v.x, v.y, v.z);
+    uv.push(v.x, v.z);
+    for (let k = 0; k < 3; k++) col.push(g.attributes.color.array[(first + i) * 3 + k]);
+  }
+  pos.push(c.x, c.y, c.z);
+  uv.push(c.x, c.z);
+  col.push(...col.slice(0, 3));
+  for (let i = 0; i < radial; i++) {
+    const n = (i + 1) % radial;
+    idx.push(radial, ...(atEnd ? [n, i] : [i, n]));
+  }
+  return coloredGeometry(pos, uv, col, idx);
+}
+
+/** A rounded-rectangle ring: half-widths w and d, `sq` = 2 (ellipse) and up (squarer). */
+export function roundedRing(w, d, a, sq) {
+  const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const k = Math.pow(c ** sq + s ** sq, -1 / sq);
+  return [w * k, d * k];
 }
 
 // ---------------------------------------------------------------------------
@@ -285,77 +377,98 @@ export function makeFurMaterial({ density = 260, roughness = 0.85, pose = { valu
 }
 
 // ---------------------------------------------------------------------------
-// Feathers: a scalloped feather pattern for bump detail and gentle colour
-// variation, tiled over a loft's UVs.
+// Feathers. Each one is a thin blade laid on a surface, with a raised shaft
+// and slightly paler edges, so overlapping rows read as separate feathers
+// even on a black bird.
 // ---------------------------------------------------------------------------
-let featherTex = null;
-function featherTextures() {
-  if (featherTex) return featherTex;
-  const S = 512;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#808080';
-  c.fillRect(0, 0, S, S);
-  const rng = mulberry32(19);
-  const rows = 8, cols = 8, w = S / cols, h = S / rows;
-  for (let r = rows + 1; r >= -1; r--) {
-    for (let k = -1; k <= cols; k++) {
-      const x = k * w + (r % 2) * w * 0.5 + (rng() - 0.5) * 4, y = r * h;
-      const g = c.createLinearGradient(x, y - h * 1.2, x, y + h * 0.5);
-      g.addColorStop(0, '#5a5a5a');
-      g.addColorStop(0.75, '#a8a8a8');
-      g.addColorStop(1, '#d0d0d0');
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(x - w * 0.55, y - h * 1.3);
-      c.lineTo(x - w * 0.55, y);
-      c.quadraticCurveTo(x, y + h * 0.75, x + w * 0.55, y);
-      c.lineTo(x + w * 0.55, y - h * 1.3);
-      c.fill();
-      // Shaft.
-      c.strokeStyle = 'rgba(60,60,60,0.5)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(x, y - h);
-      c.lineTo(x, y + h * 0.35);
-      c.stroke();
-      // Barbs.
-      c.strokeStyle = 'rgba(70,70,70,0.25)';
-      for (let b = -4; b <= 4; b++) {
-        c.beginPath();
-        c.moveTo(x, y - h * 0.6 + Math.abs(b) * 2);
-        c.lineTo(x + b * w * 0.12, y + h * 0.1);
-        c.stroke();
-      }
+
+/**
+ * One feather lying on `surface(u, v, lift)` (a point `lift` metres off it).
+ * It runs from u0 to u1 along `v`, and is `width` wide in units of v. The lift
+ * goes from lift[0] at the root to lift[1] at the tip, so tips lie over the
+ * roots behind them. `point` shapes the tip: 6 is blunt, 2 is pointed.
+ * color(s, e): sRGB at s along (0-1) and e across (-1 to 1).
+ */
+export function featherOn(surface, { u0, u1, v, v1 = v, width, lift = [0, 0.001], point = 4, shaft = 0.1, rows = 6, color }) {
+  const pos = [], uv = [], col = [], idx = [];
+  const across = [-1, -0.5, 0, 0.5, 1];
+  for (let j = 0; j <= rows; j++) {
+    const s = 1 - (1 - j / rows) ** 1.5; // rows crowd toward the tip
+    const half = 0.5 * width * Math.min(1, 0.62 + s * 1.1) * Math.sqrt(Math.max(0, 1 - s ** point));
+    for (const e of across) {
+      const h = lerp(lift[0], lift[1], s) + (lift[1] - lift[0]) * shaft * (1 - Math.abs(e)) * 2;
+      const p = surface(lerp(u0, u1, s), lerp(v, v1, s) + e * half, h);
+      pos.push(p.x, p.y, p.z);
+      uv.push(e * 0.5 + 0.5, s);
+      pushSRGB(col, color(s, e));
     }
   }
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  featherTex = t;
-  return t;
-}
-
-export function featherMaterial({ repeat = [6, 8], roughness = 0.5 } = {}) {
-  const bump = featherTextures().clone();
-  bump.repeat.set(...repeat);
-  bump.needsUpdate = true;
-  // MeshStandard rather than Physical: the sheen layer was barely visible and
-  // Physical shaders are much slower to compile on integrated GPUs.
-  return new THREE.MeshStandardMaterial({ vertexColors: true, bumpMap: bump, bumpScale: 1.2, roughness });
+  const n = across.length;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const p = j * n + i, q = p + n;
+      idx.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  }
+  const g = coloredGeometry(pos, uv, col, idx);
+  // Shade both faces as the outside of the bird.
+  const nrm = g.attributes.normal, mid = Math.floor(rows / 2) * n + 2;
+  const base = surface(lerp(u0, u1, 0.5), v, 0), out = surface(lerp(u0, u1, 0.5), v, 0.01).sub(base);
+  if (new THREE.Vector3().fromBufferAttribute(nrm, mid).dot(out) < 0) {
+    for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  return g;
 }
 
 /**
- * A flat-ended feather outline: base `width` wide at y = 0, curving to a
- * point at y = `len`.
+ * Cover part of a lofted body with small overlapping feathers that point
+ * toward its tail. place(t, a) returns null (bare) or { len, width, color, lift }:
+ * len in units of t, width in radians, color an sRGB triple. `contrast` (0-1)
+ * is how strongly single feathers stand out.
  */
-export function featherShape(len, width) {
-  const s = new THREE.Shape();
-  s.moveTo(-width / 2, 0);
-  s.quadraticCurveTo(-width * 0.55, len * 0.7, 0, len);
-  s.quadraticCurveTo(width * 0.55, len * 0.7, width / 2, 0);
-  return s;
+export function featherCoat(body, { rows, around, place, contrast = 1, seed = 5 }) {
+  const rng = mulberry32(seed);
+  const surface = (t, a, lift) => body.pointAt(Math.min(1, Math.max(0, t)), a, new THREE.Vector3(), lift);
+  const out = [];
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < around; i++) {
+      const t = (j + 0.5 + (rng() - 0.5) * 0.7) / rows;
+      const a = ((i + (j % 2) * 0.5 + (rng() - 0.5) * 0.5) / around) * TAU;
+      const f = place(t, a);
+      if (!f) continue;
+      const shade = 1 + (rng() - 0.5) * 0.3 * contrast;
+      out.push(featherOn(surface, {
+        u0: t, u1: t - f.len * (0.85 + rng() * 0.3), v: a, v1: a + (rng() - 0.5) * f.width * 0.4, width: f.width, lift: [0.0001, f.lift], rows: 3, point: 3,
+        color: (s, e) => f.color.map((c) => c * shade * (1 + contrast * (0.5 * s - 0.3)) + 0.03 * contrast * Math.abs(e) * s),
+      }));
+    }
+  }
+  return out;
+}
+
+/** Satin feather material: fine barbs slanting off the shaft catch the light. */
+let barbs = null;
+export function featherMaterial({ roughness = 0.55, bumpScale = 1 } = {}) {
+  if (!barbs) {
+    const S = 128;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const c = paintContext(cv);
+    const img = c.createImageData(S, S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const e = Math.abs(x / S - 0.5) * 2;
+        const h = 150 + 60 * Math.sin((y / S + e * 0.35) * TAU * 14) - (e < 0.05 ? 90 : 0);
+        img.data.set([h, h, h, 255], (y * S + x) * 4);
+      }
+    }
+    c.putImageData(img, 0, 0);
+    barbs = new THREE.CanvasTexture(cv);
+    barbs.anisotropy = 4;
+  }
+  return new THREE.MeshStandardMaterial({ vertexColors: true, bumpMap: barbs, bumpScale, roughness, side: THREE.DoubleSide });
 }
 
 // ---------------------------------------------------------------------------

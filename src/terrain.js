@@ -92,10 +92,24 @@ export function buildTerrainGeometry({ rings = 110, segments = 192 } = {}) {
 export const TERRAIN_COLOR_GLSL = `
 {
   float dist = length(vGround);
-  float n = noise2(vGround * 0.01) * 0.6 + noise2(vGround * 0.05) * 0.4;
-  float far = smoothstep(170.0, 650.0, dist); // forest floor gives way to forested slopes
+  if (dist > 125.0) {
+  float n = noises(vGround * 0.01).r * 0.6 + noises(vGround * 0.05).g * 0.4;
+  float far = smoothstep(190.0, 420.0, dist + (n - 0.5) * 120.0); // forest floor gives way to forested slopes
   // Montane conifer forest clothes the hills and lower mountainsides.
-  vec3 forest = vec3(0.055, 0.075, 0.055) * (0.75 + 0.5 * n);
+  // Seen from here it is a carpet of pointed crowns: one lit, shaded cone per cell.
+  vec2 cell = vGround / 11.0, id = floor(cell), at = cell - id;
+  float crown = 0.0, tone = 0.5, lit = 0.0;
+  float near = smoothstep(7.0, 2.0, length(fwidth(vGround)) * 0.5); // too small to see: use the average
+  if (near > 0.0 && far > 0.0) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = vec2(float(x), float(y));
+    vec4 r = cellRandom(id + c);
+    float size = r.z;
+    vec2 d = c + 0.15 + 0.7 * r.xy - at;
+    float h = 1.0 - length(d) / (0.55 + 0.4 * size);
+    if (h > crown) { crown = h; tone = size; lit = clamp(dot(normalize(d + 1e-4), vec2(0.93, -0.37)) * 0.5 + 0.5, 0.0, 1.0); }
+  }
+  float shade = mix(0.72, (0.45 + 0.5 * crown) * (0.65 + 0.6 * lit), near);
+  vec3 forest = mix(vec3(0.050, 0.075, 0.040), vec3(0.082, 0.105, 0.052), mix(0.5, tone, near)) * shade * (0.8 + 0.6 * n);
   diffuseColor.rgb = mix(diffuseColor.rgb, forest, far);
   // Bare granite above treeline, and on steep faces.
   float rock = smoothstep(420.0, 620.0, vHeight + n * 90.0) + smoothstep(0.75, 0.55, vUpness) * far;
@@ -104,4 +118,5 @@ export const TERRAIN_COLOR_GLSL = `
   float snowLine = mix(760.0, 380.0, uSnow);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.94, 0.96), smoothstep(snowLine, snowLine + 90.0, vHeight + n * 120.0) * far);
   roughnessFactor = mix(roughnessFactor, 0.9, far);
+  }
 }`;

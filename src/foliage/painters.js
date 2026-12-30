@@ -2,18 +2,27 @@
 // canvas and coverage (white) onto a matching alpha canvas.
 
 export const SEQUOIA_PALETTE = {
-  base: '#34482a',
-  inner: ['#2f4526', '#38522b', '#3e5a33', '#33493a'], // shaded, slightly blue-green
-  mid: ['#4d6a37', '#56743c', '#5e7a46', '#4f6b44'],
-  tip: ['#7b9450', '#86a05a', '#90a862', '#7d9a5c'], // new growth at the tips
+  base: '#46582c',
+  inner: ['#38491f', '#425627', '#4a5d2c', '#3c4d2a'], // shaded
+  mid: ['#5f7636', '#697f3b', '#728844', '#5f763d'],
+  tip: ['#8d9f4e', '#98aa58', '#a2b260', '#8ea257'], // new growth at the tips
   stem: '#5b4a2c',
 };
 export const FIR_PALETTE = {
-  base: '#22352b',
-  inner: ['#1f3329', '#243a2f', '#203630'],
-  mid: ['#2e4a3a', '#35523f', '#2f4b41'],
-  tip: ['#4c6d55', '#557861', '#4a6a5c'],
-  stem: '#4a3a2a',
+  base: '#39462b',
+  inner: ['#313d27', '#37442a', '#2f3b29'],
+  mid: ['#4c5c37', '#54653c', '#48593a'],
+  tip: ['#75874f', '#7f9157', '#6c7f50'],
+  stem: '#5a4a39',
+};
+// Shrubs of the grove floor. `leaf`: [length, width] as a share of the texture.
+export const WHITETHORN_PALETTE = {
+  base: '#74783f', inner: ['#5b612f', '#666b36'], mid: ['#7f8447', '#8b8f50', '#777c40'], tip: ['#9fa160', '#aaab6a'],
+  stem: '#a39a86', leaf: [0.05, 0.022],
+};
+export const MANZANITA_PALETTE = {
+  base: '#66702e', inner: ['#505a22', '#5a6428'], mid: ['#747f34', '#80893b', '#6d772f'], tip: ['#98a048', '#a5ab54'],
+  stem: '#7a3526', leaf: [0.044, 0.028],
 };
 
 function pick(rng, arr) {
@@ -126,43 +135,97 @@ export function paintSequoia(canvas, S, rng, P) {
   }
 }
 
-// White fir: flat sprays with two ranks of short, straight needles.
+// White fir: one whole flat bough, base at the top of the canvas and tip at the
+// bottom, with twigs in pairs carrying two ranks of short, straight needles.
 export function paintFir(canvas, S, rng, P) {
-  function branch(x, y, ang, len, needle) {
-    const n = Math.floor(len / 3.2);
-    canvas.both(P.stem, (ctx, style) => {
-      ctx.strokeStyle = style;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-      ctx.stroke();
-    });
+  const line = (col, width, x0, y0, x1, y1) => canvas.both(col, (ctx, style) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  });
+  // A twig: stem, needles, and smaller twigs of its own. `out` = 0 at the bough's stem, 1 at its edge.
+  function twig(x, y, ang, len, depth, out0) {
+    const step = 5, n = Math.max(3, Math.floor(len / step));
     for (let i = 0; i < n; i++) {
       const t = i / n;
-      const bx = x + Math.cos(ang) * i * 3.2, by = y + Math.sin(ang) * i * 3.2;
-      const zone = t < 0.4 ? P.inner : t < 0.85 ? P.mid : P.tip;
+      ang += (rng() - 0.5) * 0.05;
+      const nx = x + Math.cos(ang) * step, ny = y + Math.sin(ang) * step;
+      line(P.stem, depth ? 2 : 3.5, x, y, nx, ny);
+      x = nx;
+      y = ny;
+      const out = Math.min(1, out0 + t * (1 - out0));
+      const zone = out < 0.35 ? P.inner : t < 0.78 ? P.mid : P.tip;
       for (const side of [-1, 1]) {
-        const na = ang + side * (1.15 + (rng() - 0.5) * 0.3);
-        const nl = needle * (0.8 + rng() * 0.4) * (1 - t * 0.3);
-        canvas.both(pick(rng, zone), (ctx, style) => {
-          ctx.strokeStyle = style;
-          ctx.lineWidth = 2.2;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(bx, by);
-          ctx.lineTo(bx + Math.cos(na) * nl, by + Math.sin(na) * nl);
-          ctx.stroke();
-        });
+        const a = ang + side * (1.0 + (rng() - 0.5) * 0.4), l = 13 * (0.75 + rng() * 0.5) * (1 - 0.35 * t);
+        line(pick(rng, zone), 3, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l);
       }
-      if (i > 3 && i % 7 === 0 && len > 120) {
-        const side = (i / 7) % 2 ? 1 : -1;
-        branch(bx, by, ang + side * 0.75, len * 0.4 * (1 - t), needle * 0.85);
+      if (depth < 2 && i > 1 && i % 5 === 0 && len > 60) {
+        const side = (i / 5) % 2 ? 1 : -1;
+        twig(x, y, ang + side * (0.7 + rng() * 0.25), len * (0.42 + rng() * 0.15) * (1 - t * 0.75), depth + 1, out);
       }
     }
   }
-  for (let k = 0; k < 7; k++) {
-    const ang = -Math.PI / 2 + (k / 6 - 0.5) * 2.4;
-    branch(S / 2 + Math.cos(ang) * 30, S * 0.6 + Math.sin(ang) * 20, ang, S * (0.32 + rng() * 0.1), 15);
+  const cx = S / 2;
+  for (let y = S * 0.03; y < S * 0.93; y += 30 + rng() * 14) {
+    const t = y / S;
+    // Widest a third of the way out, tapering to the tip; twigs differ in length.
+    const reach = S * 0.47 * Math.min(1, 0.45 + t * 1.9) * Math.pow(1 - t, 0.62);
+    for (const side of [-1, 1]) twig(cx, y, Math.PI / 2 - side * (1.02 + (rng() - 0.5) * 0.25), reach * (0.7 + rng() * 0.42), 0, 0);
   }
+  twig(cx, S * 0.02, Math.PI / 2, S * 0.95, 2, 0.2);
+}
+
+/** A shrub's branch: a forking stem with small oval leaves held on both sides. */
+export function paintShrub(canvas, S, rng, P) {
+  const leaf = (x, y, angle, depth) => {
+    const k = 0.75 + rng() * 0.5, l = P.leaf[0] * S * k, w = P.leaf[1] * S * k;
+    const style = pick(rng, depth < 0.35 ? P.inner : depth < 0.75 ? P.mid : P.tip);
+    canvas.both(style, (ctx, s) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = s;
+      ctx.beginPath();
+      ctx.ellipse(l * 0.55, 0, l / 2, w / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    // Pale midrib.
+    const c = canvas.color;
+    c.strokeStyle = 'rgba(225,230,190,0.16)';
+    c.lineWidth = S * 0.0016;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + Math.cos(angle) * l, y + Math.sin(angle) * l);
+    c.stroke();
+  };
+  const grow = (x, y, angle, length, width, level) => {
+    const steps = Math.max(5, Math.round(length / (S * 0.026)));
+    let a = angle;
+    const forks = [];
+    for (let i = 0; i < steps; i++) {
+      const nx = x + (Math.cos(a) * length) / steps, ny = y + (Math.sin(a) * length) / steps;
+      canvas.both(P.stem, (ctx, s) => {
+        ctx.strokeStyle = s;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = width * (1 - (0.7 * i) / steps);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+      });
+      x = nx;
+      y = ny;
+      a += (rng() - 0.5) * 0.25;
+      if (level === 0 && i > 1 && i % 3 === 0) forks.push([x, y, a + (rng() < 0.5 ? -1 : 1) * (0.55 + rng() * 0.4)]);
+      if (level > 0 || i > steps * 0.35) for (const side of [-1, 1]) if (rng() < 0.85) leaf(x, y, a + side * (0.7 + rng() * 0.6), Math.hypot(x / S - 0.5, y / S - 1) + (rng() - 0.5) * 0.3);
+    }
+    leaf(x, y, a, 1);
+    for (const [fx, fy, fa] of forks) grow(fx, fy, fa, length * (0.3 + rng() * 0.2), width * 0.55, level + 1);
+  };
+  for (const lean of [-0.62, -0.22, 0.2, 0.6]) grow(S * (0.5 + lean * 0.12), S * 0.97, -Math.PI / 2 + lean, S * (0.72 + rng() * 0.14), S * 0.012, 0);
 }

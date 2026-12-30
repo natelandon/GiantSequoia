@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mulberry32 } from '../util.js';
-import { LeafCanvas, SEQUOIA_PALETTE, FIR_PALETTE, paintSequoia, paintFir } from './painters.js';
+import { mulberry32, paintContext } from '../util.js';
+import { LeafCanvas, SEQUOIA_PALETTE, FIR_PALETTE, WHITETHORN_PALETTE, MANZANITA_PALETTE, paintSequoia, paintFir, paintShrub } from './painters.js';
 
 // ---------------------------------------------------------------------------
 // Foliage textures
@@ -20,6 +20,8 @@ const SIZE = 1024;
 const KINDS = {
   sequoia: { palette: SEQUOIA_PALETTE, paint: paintSequoia },
   fir: { palette: FIR_PALETTE, paint: paintFir },
+  whitethorn: { palette: WHITETHORN_PALETTE, paint: paintShrub },
+  manzanita: { palette: MANZANITA_PALETTE, paint: paintShrub },
 };
 
 /**
@@ -29,7 +31,7 @@ const KINDS = {
 export class FoliageTextureFactory {
   #cache = new Map();
 
-  /** Returns { map, normalMap } for 'sequoia' or 'fir' foliage. */
+  /** Returns { map, normalMap } for one of the KINDS. */
   get(kind = 'sequoia', seed = 3) {
     const key = `${kind}-${seed}`;
     if (!this.#cache.has(key)) this.#cache.set(key, FoliageTextureFactory.#create(kind, seed));
@@ -38,12 +40,12 @@ export class FoliageTextureFactory {
 
   static #create(kind, seed) {
     const S = SIZE;
-    const { palette: P, paint } = kind === 'fir' ? KINDS.fir : KINDS.sequoia;
+    const { palette: P, paint } = KINDS[kind];
     const colCv = document.createElement('canvas');
     const alpCv = document.createElement('canvas');
     colCv.width = colCv.height = alpCv.width = alpCv.height = S;
-    const c = colCv.getContext('2d');
-    const a = alpCv.getContext('2d');
+    const c = paintContext(colCv);
+    const a = paintContext(alpCv);
     c.fillStyle = P.base; // transparent texels still hold foliage colour
     c.fillRect(0, 0, S, S);
     a.fillStyle = '#000';

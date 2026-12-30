@@ -83,12 +83,12 @@ class FallingCones {
 }
 
 const START_Y = 0.3; // m up the trunk where the squirrel's climb begins
-const HOP_TIME = 0.6; // s to hop between the trunk and the limb
+const HOP_TIME = 0.6; // s to hop between the trunk and the limb or ground
 
 /**
  * The squirrel's path up the tree and out along one real limb of the crown.
  * Douglas squirrels harvest cones where they grow, at the branch tips, so the
- * route is: run across the ground, climb the trunk beside the limb and over
+ * route is: forage out across the ground and back, climb the trunk beside the limb and over
  * its base, run out along the top of the limb to its foliage, cut cones there, then come back and run
  * down the trunk head-first.
  */
@@ -209,14 +209,22 @@ class SquirrelRoute {
     const pos = new THREE.Vector3(), fwd = new THREE.Vector3(), up = UP.clone();
     let state;
     if (t < T.climb) {
-      // Forage across the duff toward the trunk foot below the limb.
+      // Forage across the duff: out from the foot of the trunk and back round
+      // to it, so the end of one loop joins the start of the next.
       state = 'ground';
-      const u = t / T.climb;
-      const start = trunkSurfacePoint(th + 0.5, 0, 7);
-      const end = trunkSurfacePoint(th, 0.2, 0.12);
-      pos.lerpVectors(start, end, ease(u));
-      pos.y = Math.abs(Math.sin(u * 30)) * 0.03; // bounding run
-      fwd.subVectors(end, start).setY(0).normalize();
+      const u = ease(t / T.climb);
+      const duff = (k) => trunkSurfacePoint(th + 0.2 * Math.sin(k * Math.PI * 2), 0, 0.2 + 3.5 * Math.sin(k * Math.PI));
+      pos.copy(duff(u));
+      pos.y = Math.abs(Math.sin(u * Math.PI * 10)) * 0.03; // bounding run
+      fwd.subVectors(duff(Math.min(1, u + 0.01)), duff(Math.max(0, u - 0.01))).setY(0).normalize();
+      const sinceTrunk = Math.min(t, T.climb - t); // s
+      if (sinceTrunk < HOP_TIME) { // step down off the bark, or up onto it
+        const k = ease(sinceTrunk / HOP_TIME);
+        const bark = this.climbAt(0);
+        pos.lerpVectors(bark.pos, pos.clone(), k);
+        up.lerpVectors(bark.up, UP, k).normalize();
+        fwd.lerpVectors(bark.uphill.multiplyScalar(t < T.climb / 2 ? -1 : 1), fwd.clone(), k);
+      }
     } else if (t < T.out) {
       state = 'climb';
       const c = this.climbAt(this.climbLength * ease((t - T.climb) / (T.out - T.climb)));
@@ -369,41 +377,53 @@ class WoodpeckerBehaviour {
   static LOOP = 42; // s
   static CLIMB = 36; // s of climbing before swooping back down
   static HOP = 2.4; // s between hops
+  static LANDINGS = Math.round(WoodpeckerBehaviour.CLIMB / WoodpeckerBehaviour.HOP);
 
   /** @type {Woodpecker} */
   animal = new Woodpecker();
 
-  constructor(parent) {
+  /** Lift and normal of the visible bark at each landing (k = 0..1 along the climb). */
+  #bark;
+
+  constructor(parent, trunkMesh) {
     parent.add(this.animal);
+    const { LANDINGS } = WoodpeckerBehaviour;
+    this.#bark = sampleSurface(trunkMesh, (k) => WoodpeckerBehaviour.#landing(k * LANDINGS), LANDINGS);
+  }
+
+  /** Ideal bark point and normal at landing n (fractions are part-way through a hop). */
+  static #landing(n) {
+    const spot = (i) => WoodpeckerBehaviour.THETA + Math.sin(i * 1.7) * 0.05; // hops a little to either side
+    const i = Math.floor(n);
+    const th = lerp(spot(i), spot(i + 1), n - i), y = 8.78 + n * 0.22;
+    return { pos: trunkSurfacePoint(th, y), up: trunkNormal(th, y) };
   }
 
   /** Position, heading, body-up and whether it is pecking at time t (s) within the loop. */
-  static pose(t) {
-    const { THETA, CLIMB, HOP } = WoodpeckerBehaviour;
-    const climbT = Math.min(t, CLIMB);
-    const inCycle = climbT % HOP;
-    const hops = Math.floor(climbT / HOP);
-    const inHop = inCycle < 0.25 ? ease(inCycle / 0.25) : 1;
-    let y = 9 + (hops + inHop - 1) * 0.22;
-    let out = 0.07;
-    const th = THETA + Math.sin(hops * 1.7) * 0.05;
-    if (t > CLIMB) {
-      // Swoop back down to start again.
-      const u = ease((t - CLIMB) / 6);
-      y = lerp(y, 9, u);
+  #pose(t) {
+    const { CLIMB, HOP, LANDINGS } = WoodpeckerBehaviour;
+    const hops = Math.floor(t / HOP), inCycle = t - hops * HOP;
+    let n, out = 0.002, hop = 0; // the model's feet stand on the bark
+    if (t < CLIMB) {
+      hop = Math.min(1, inCycle / 0.25);
+      n = hops + ease(hop);
+      out += Math.sin(hop * Math.PI) * 0.02;
+    } else {
+      // Swoop back down to where it started.
+      const u = ease(Math.min(1, (t - CLIMB) / (WoodpeckerBehaviour.LOOP - CLIMB)));
+      n = LANDINGS * (1 - u);
       out += Math.sin(u * Math.PI) * 2.5;
     }
-    const pos = trunkSurfacePoint(th, y, out);
-    const up = trunkNormal(th, y);
+    const { pos, up } = WoodpeckerBehaviour.#landing(n);
+    pos.addScaledVector(up, this.#bark(n / LANDINGS).lift + out);
     const fwd = UP.clone().addScaledVector(up, -up.y).normalize();
-    const pecking = t < CLIMB && inCycle > 0.6 && inCycle < 2.0;
-    return { pos, fwd, up, pecking };
+    return { pos, fwd, up, pecking: t < CLIMB && inCycle > 0.6 && inCycle < 2.0 };
   }
 
   update(dt, t, daylight) {
     const wp = this.animal;
     wp.visible = daylight > 0.2; // diurnal: rests at night
-    const pose = WoodpeckerBehaviour.pose(loopTime(t, WoodpeckerBehaviour.LOOP));
+    const pose = this.#pose(loopTime(t, WoodpeckerBehaviour.LOOP));
     wp.position.copy(pose.pos);
     orient(wp, pose.fwd, pose.up);
     wp.animate(t, pose.pecking); // drum into the bark
@@ -420,52 +440,64 @@ class WoodpeckerBehaviour {
 
 /**
  * Beetle: a slow wander around the top of one of the real, true-size fallen
- * cones next to the person. It walks on the cone's real surface: each frame,
- * cast a ray straight down onto the cone at the next point of the path, stand
- * on the hit point, and tilt the beetle to the surface normal.
+ * cones next to the person. Rays cast down onto the cone's real surface give
+ * the height and slope all round its path. The legs span the gaps between the
+ * cone's scales, so the path follows the scale tops smoothly.
  */
 class BeetleBehaviour {
   /** @type {Beetle} */
   animal = new Beetle();
-  #cone;
+  static STEPS = 120; // samples around the path
   #coneCentre;
-  #ray = new THREE.Raycaster();
-  #here = { pos: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0) };
-  #ahead = { pos: new THREE.Vector3(), normal: new THREE.Vector3() };
-  #from = new THREE.Vector3();
+  #path; // { pos, normal } per sample
   #fwd = new THREE.Vector3();
 
   /** @param {THREE.Object3D} parent @param {THREE.Mesh} cone  the fallen cone to walk on */
   constructor(parent, cone) {
-    this.#cone = cone;
     this.#coneCentre = cone.position.clone();
+    this.#path = BeetleBehaviour.#tracePath(cone);
     parent.add(this.animal);
   }
 
-  /** Surface point and normal on the cone below path angle `angle`; false if the ray misses. */
-  #surfaceAt(angle, out) {
-    const c = this.#coneCentre;
-    this.#from.set(c.x + Math.cos(angle) * 0.011, c.y + 0.2, c.z + Math.sin(angle) * 0.011);
-    this.#ray.set(this.#from, DOWN);
-    const hit = this.#ray.intersectObject(this.#cone, false)[0];
-    if (!hit) return false;
-    out.pos.copy(hit.point);
-    out.normal.copy(hit.face.normal).transformDirection(this.#cone.matrixWorld);
-    return true;
+  static #tracePath(cone) {
+    const { STEPS } = BeetleBehaviour, c = cone.position;
+    cone.updateWorldMatrix(true, false);
+    const ray = new THREE.Raycaster();
+    const hits = Array.from({ length: STEPS }, (_, i) => {
+      const a = (i / STEPS) * Math.PI * 2;
+      const from = new THREE.Vector3(c.x + Math.cos(a) * 0.011, c.y + 0.2, c.z + Math.sin(a) * 0.011);
+      ray.set(from, DOWN);
+      const hit = ray.intersectObject(cone, false)[0];
+      return hit
+        ? { pos: hit.point.clone(), normal: hit.face.normal.clone().transformDirection(cone.matrixWorld) }
+        : { pos: from.setY(c.y), normal: UP.clone() };
+    });
+    const around = (i, reach) => Array.from({ length: reach * 2 + 1 }, (_, k) => hits[(i + k - reach + STEPS) % STEPS]);
+    // Highest point under the feet, then an average, so gaps are bridged without steps.
+    const tops = hits.map((_, i) => Math.max(...around(i, 6).map((h) => h.pos.y)));
+    return hits.map(({ pos }, i) => {
+      let y = 0;
+      for (let k = -8; k <= 8; k++) y += tops[(i + k + STEPS) % STEPS] / 17;
+      const normal = around(i, 12).reduce((sum, h) => sum.add(h.normal), new THREE.Vector3()).normalize();
+      return { pos: new THREE.Vector3(pos.x, y, pos.z), normal };
+    });
+  }
+
+  /** Smoothed path at angle `a` (radians). */
+  #at(a) {
+    const { STEPS } = BeetleBehaviour, x = (loopTime(a, Math.PI * 2) / (Math.PI * 2)) * STEPS;
+    const i = Math.floor(x), p = this.#path[i % STEPS], q = this.#path[(i + 1) % STEPS];
+    return { pos: p.pos.clone().lerp(q.pos, x - i), normal: p.normal.clone().lerp(q.normal, x - i).normalize() };
   }
 
   update(dt, t) {
     const a = t * 0.35;
-    this.#cone.updateMatrixWorld();
-    if (this.#surfaceAt(a, this.#here)) {
-      const { pos, normal: up } = this.#here;
-      // Heading: toward the next point on the path, kept tangent to the surface.
-      this.#surfaceAt(a + 0.15, this.#ahead);
-      const toAhead = this.#fwd.subVectors(this.#ahead.pos, pos);
-      toAhead.addScaledVector(up, -toAhead.dot(up)).normalize();
-      this.animal.position.copy(pos).addScaledVector(up, 0.0012); // legs on the scales
-      orient(this.animal, this.#fwd, up);
-    }
+    const { pos, normal: up } = this.#at(a);
+    // Heading: toward the next point on the path, kept tangent to the surface.
+    const toAhead = this.#fwd.subVectors(this.#at(a + 0.15).pos, pos);
+    toAhead.addScaledVector(up, -toAhead.dot(up)).normalize();
+    this.animal.position.copy(pos).addScaledVector(up, 0.0012); // legs on the scales
+    orient(this.animal, this.#fwd, up);
     this.animal.animate(t); // antennae feel around
   }
 
@@ -520,7 +552,7 @@ export function createWildlife({ scene, camera, beetleCone, tree }) {
   const root = new THREE.Group();
   scene.add(root);
   const squirrel = new SquirrelBehaviour(root, camera, tree);
-  const woodpecker = new WoodpeckerBehaviour(root);
+  const woodpecker = new WoodpeckerBehaviour(root, tree.trunkMesh);
   const beetle = new BeetleBehaviour(root, beetleCone);
   const ravens = new RavenFlock(root, mulberry32(55));
   /** Behaviours by the ids used in "find" links. */

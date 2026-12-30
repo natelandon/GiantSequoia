@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lerp, clamp } from '../util.js';
+import { mulberry32, lerp, clamp } from '../util.js';
 import { makeFoliageMesh } from '../foliage.js';
 import { TREE_HEIGHT, trunkRadiusAt, trunkCenter } from './trunkShape.js';
 import { taperedTube, mergedMesh, makeConeGeometry } from './geometry.js';
@@ -25,6 +25,7 @@ export class CrownBuilder {
     this.limbGeos = [];
     this.foliage = []; // clump items: { p, s, sy, tint }
     this.coneSpots = [];
+    this.sideBranches = []; // their curves
     /** Limb paths ({ curve, rb, az, y }): animals walk along these. */
     this.limbs = [];
   }
@@ -43,10 +44,11 @@ export class CrownBuilder {
     if (this.low) {
       // Distant trees: half the clumps, each a bit bigger, with simpler cards.
       const sparse = this.foliage.filter((_, i) => i % 2 === 0).map((it) => ({ ...it, s: it.s * 1.25 }));
-      group.add(makeFoliageMesh(sparse, { textures: foliageTextures, material: foliageMaterial, rng, cards: 10, shadows: false }));
+      group.add(makeFoliageMesh(sparse, { textures: foliageTextures, material: foliageMaterial, rng, cards: 14, shadows: false }));
       return group;
     }
     group.add(makeFoliageMesh(this.foliage, { textures: foliageTextures, material: foliageMaterial, rng }));
+    group.add(makeFoliageMesh(this.#branchSprays(), { textures: foliageTextures, material: foliageMaterial, rng: mulberry32(78), cards: 16 }));
     // A sample of clump positions, used to place crown-fire flames and falling seeds.
     group.userData.crownPoints = this.foliage.filter((_, i) => i % 7 === 0).map((it) => it.p.clone());
     group.userData.limbs = this.limbs;
@@ -67,7 +69,7 @@ export class CrownBuilder {
     // Some low limbs on old trees are ~1–2 m thick.
     const rb = lerp(1.0, 0.22, t) * (0.7 + rng() * 0.5);
     const curve = this.#limbCurve(y, dir, side, L);
-    this.limbGeos.push(taperedTube(curve, rb, rb * 0.12, low ? 8 : 18, low ? 6 : 10, Math.max(1, L / 4)));
+    this.limbGeos.push(taperedTube(curve, rb, rb * 0.12, low ? 8 : 18, low ? 6 : 10, Math.max(1, L / 2)));
 
     const limb = { t, dir, side, L, rb, curve };
     this.limbs.push({ curve, rb, az: Math.atan2(dir.z, dir.x), y });
@@ -110,11 +112,28 @@ export class CrownBuilder {
       const sd = side.clone().multiplyScalar(rng() < 0.5 ? -1 : 1).addScaledVector(dir, 0.7).normalize();
       const end = sp.clone().addScaledVector(sd, sl).add(new THREE.Vector3(0, sl * (0.3 + rng() * 0.5), 0));
       const mid = sp.clone().lerp(end, 0.5).add(new THREE.Vector3((rng() - 0.5) * 0.6, -0.2, (rng() - 0.5) * 0.6));
-      this.limbGeos.push(taperedTube(new THREE.CatmullRomCurve3([sp, mid, end]), rb * 0.32, rb * 0.05, low ? 3 : 8, low ? 4 : 6, 1));
+      const branch = new THREE.CatmullRomCurve3([sp, mid, end]);
+      this.sideBranches.push({ curve: branch, t });
+      this.limbGeos.push(taperedTube(branch, rb * 0.32, rb * 0.05, low ? 3 : 8, low ? 4 : 6, 1));
       const tr = lerp(3.4, 2.2, t) * (0.8 + rng() * 0.5);
       this.#addTuft(end.clone().add(new THREE.Vector3(0, tr * 0.4, 0)), tr);
       if (rng() < 0.6) this.coneSpots.push(end.clone());
     }
+  }
+
+  // Small sprays along the side branches, so they don't stick out bare. They
+  // draw from their own RNG, leaving the shape of everything else alone.
+  #branchSprays() {
+    const rng = mulberry32(77), items = [];
+    for (const { curve, t } of this.sideBranches) {
+      for (let u = 0.35; u < 1; u += 0.16) {
+        const s = lerp(1.5, 1.1, t) * (0.75 + rng() * 0.6);
+        const p = curve.getPoint(u).add(new THREE.Vector3((rng() - 0.5) * 1.1, 0.25 + rng() * 0.5, (rng() - 0.5) * 1.1));
+        items.push({ p, s, sy: 0.7, tint: 0.95 });
+      }
+    }
+    shadeByCrownDepth(items);
+    return items;
   }
 
   // Foliage masses clothe the outer two-thirds of each limb; a few gaps
@@ -162,7 +181,7 @@ export class CrownBuilder {
         coneItems.push(p.clone().add(new THREE.Vector3((rng() - 0.5) * 1.4, -0.1 - rng() * 0.4, (rng() - 0.5) * 1.4)));
       }
     }
-    const coneMat = new THREE.MeshStandardMaterial({ color: 0x5f6b2f, roughness: 0.8 });
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0x66722f, roughness: 0.8, vertexColors: true });
     const cones = new THREE.InstancedMesh(makeConeGeometry(), coneMat, coneItems.length);
     const m = new THREE.Matrix4();
     coneItems.forEach((p, i) => cones.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
