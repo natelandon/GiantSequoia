@@ -169,7 +169,8 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/postfx.js` | N8AO ambient occlusion, god rays, SMAA |
 | `public/textures/` | CC0 bark and ground texture maps |
 | `src/terrain.js` | Sierra Nevada terrain height and colour |
-| `src/scaleObjects.js` | `Person` and `SchoolBus` scale references |
+| `src/scaleObjects.js` | `Person` scale reference and shared model helpers |
+| `src/schoolBus.js` | `SchoolBus` scale reference |
 | `src/environment.js` | sky, environment lighting, ground, surrounding forest, person, bus, ruler |
 | `src/main.js` | composition root: builds the scene, wires the controllers, runs the frame loop |
 | `src/app/CameraDirector.js` | camera flights, named views, following animals |
