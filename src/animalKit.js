@@ -424,6 +424,17 @@ export function featherOn(surface, { u0, u1, v, v1 = v, width, lift = [0, 0.001]
 }
 
 /**
+ * One wingbeat; whole numbers of `phase` are the top of the stroke. The wing
+ * comes down flat and fully spread, then flexes at the wrist and trails its tip
+ * on the way up. Returns `lift` (1 top to -1 bottom), `flex` (0 spread to 1
+ * flexed) and `lag` (how far the tip trails behind the wing, up +, down -).
+ */
+export function wingbeat(phase) {
+  const a = (phase - Math.floor(phase)) * TAU;
+  return { lift: Math.cos(a), flex: Math.max(0, -Math.sin(a)), lag: Math.sin(a) };
+}
+
+/**
  * Cover part of a lofted body with small overlapping feathers that point
  * toward its tail. place(t, a) returns null (bare) or { len, width, color, lift }:
  * len in units of t, width in radians, color an sRGB triple. `contrast` (0-1)
