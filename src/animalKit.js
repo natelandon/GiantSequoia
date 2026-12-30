@@ -326,7 +326,8 @@ export function makeFurMaterial({ density = 260, roughness = 0.85, pose = { valu
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
-        objectNormal = normalize(mix(objectNormal, aPoseNormal, uPose));`,
+        objectNormal = normalize(mix(objectNormal, aPoseNormal, uPose));
+        vec3 furNormal = objectNormal; // before any skeleton turns it: begin_vertex runs ahead of skinning`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -335,7 +336,7 @@ export function makeFurMaterial({ density = 260, roughness = 0.85, pose = { valu
         vBase = position; vShell = aShell; vFrost = aFrost; vFurLen = aFurLen;
         float h = max(aShell, 0.0) * aFurLen;
         // Push out along the normal; hairs bend toward the comb direction and droop slightly.
-        transformed += objectNormal * h + mix(aComb, aPoseComb, uPose) * h * aShell * 0.9 + vec3(0.0, -1.0, 0.0) * h * aShell * 0.2;`,
+        transformed += furNormal * h + mix(aComb, aPoseComb, uPose) * h * aShell * 0.9 + vec3(0.0, -1.0, 0.0) * h * aShell * 0.2;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(

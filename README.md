@@ -145,7 +145,7 @@ Where sources disagree (bark thickness, number of groves, tallest tree), the tex
 
 - Animal photos in the Seasons & wildlife panel (`public/images/`), all from Wikimedia Commons: Douglas squirrel by Toffel (public domain); white-headed woodpecker by Adam Jackson (CC0); *Phymatodes nitidus* by Junkyardsparkle (CC0); common raven by Mykola Swarnyk ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each credit is also shown under its photo.
 - Terrain (`src/terrain.js`) is procedural: a flat grove floor, forested hills and a granite crest with snowfields, standing in for the Sierra Nevada's western slope.
-- Animals (`src/squirrel.js`, `src/woodpecker.js`, `src/beetle.js`, `src/raven.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped.
+- Animals (`src/squirrel.js`, `src/woodpecker.js`, `src/beetle.js`, `src/raven.js`) are procedural models shaped from Wikimedia Commons reference photos (Douglas squirrel, white-headed woodpecker, *Phymatodes* beetle, common raven). The photos were used as reference only and aren't shipped. The squirrel's body and legs are sculpted, painted and rigged in Blender by `scripts/build-squirrel.py`; its movement is timed from National Park Service footage of Douglas squirrels at Mount Rainier.
 
 - Textures: [Poly Haven](https://polyhaven.com) *Metasequoia Bark* and *Forest Ground 04* (colour map only), CC0.
 - [N8AO](https://github.com/N8python/n8ao) ambient occlusion, ISC.
@@ -193,6 +193,8 @@ All text lives in `src/facts.js`: tour stops (`HOTSPOTS`) and the timeline (`HIS
 | `src/foliage/` | `FoliageTextureFactory` and the leaf painters |
 | `src/woodpecker.js`, `src/beetle.js`, `src/raven.js` | the `Woodpecker`, `Beetle` and `Raven` models (`src/animals.js` re-exports every animal) |
 | `src/animalKit.js` | the shared modelling kit (lofts, fur, long hairs, feathers, eyes) |
-| `src/squirrel.js` | the `Squirrel` model: running and sitting poses blended in the fur shader, clawed paws, plumed tail |
+| `src/squirrel.js` | the `Squirrel` model: head, plumed tail, and how the whole animal moves |
+| `src/squirrelBody.js` | the squirrel's body and legs: loads the Blender model, furs it, and bends its joints so the paws stay planted |
+| `src/models/squirrel-body.glb` | that model (skin, paws and skeleton). Rebuild it with `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/build-squirrel.py` (made with Blender 4.5) |
 | `src/wildlife.js` | one behaviour class per animal (`SquirrelBehaviour`, `WoodpeckerBehaviour`, `BeetleBehaviour`, `RavenFlock`) |
 | `src/facts.js` | educational content |

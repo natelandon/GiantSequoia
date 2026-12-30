@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, smoothstep, lerp, clamp } from './util.js';
 import { makeConeGeometry } from './tree.js';
+import { SquirrelBody, STRIDE } from './squirrelBody.js';
 import {
   loft, curve1, furMesh, makeFurMaterial, strandGeometry, addPose, embeddedEye, setFurAttributes, pushSRGB, mixRGB, noise01, TAU,
 } from './animalKit.js';
@@ -11,22 +12,19 @@ import {
 // on Wikimedia Commons. About 33 cm long including a 13 cm tail, with a hind
 // foot of about 46 mm (Animal Diversity Web: total 27-36 cm, foot 44-60 mm).
 //
-// The body, legs and tail are each built twice, in a running pose and in the
-// upright, hunched pose squirrels feed in. Both builds have the same vertex
-// order, so the fur material can blend smoothly from one to the other.
+// The body and legs come from Blender (see squirrelBody.js). The head and tail
+// are built here. The tail is built twice, trailing and curled up over the
+// back, with the same vertex order, so the fur material can blend between them.
 //
 // Local axes: +z forward (nose), +y up, +x the squirrel's left; feet at y = 0.
 // ---------------------------------------------------------------------------
 
-/** @typedef {'run' | 'sit'} Pose */
 /** @typedef {'ground' | 'limb' | 'climb' | 'perch' | 'descend'} SquirrelActivity */
 /** @typedef {{ s: number, speed: number, since: number, left: number }} Gait  metres run, m/s, and while stopped the seconds since it stopped and until it goes */
 
 // Coat colours (sRGB, picked from the photos).
 const OLIVE = [0.52, 0.43, 0.31]; // back, head, outside of the haunches
-const ORANGE = [0.88, 0.54, 0.22]; // belly, inside of the legs
 const BUFF = [0.9, 0.66, 0.36]; // chest and throat
-const FOOT = [0.74, 0.46, 0.22];
 const CREAM = [0.86, 0.72, 0.5]; // eye ring
 const CLAW = [0.09, 0.07, 0.06];
 const BLACK = [0.05, 0.045, 0.045];
@@ -46,9 +44,6 @@ function place(geometry, matrix) {
   }
   return geometry;
 }
-
-/** Build a part in both poses and join them into one blendable geometry. */
-const inBothPoses = (build) => addPose(build('run'), build('sit'));
 
 // ---------------------------------------------------------------------------
 // Head: a dense mesh (~1 mm vertex spacing) so markings can be painted exactly.
@@ -226,159 +221,6 @@ class SquirrelHead extends THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// Body
-// ---------------------------------------------------------------------------
-const BODY_ROWS = 56;
-const BODY = {
-  run: {
-    spine: spineYZ([[0.044, -0.082], [0.05, -0.06], [0.055, -0.025], [0.051, 0.015], [0.055, 0.045], [0.066, 0.068], [0.073, 0.084]]),
-    radius: curve1([[0, 0], [0.03, 0.012], [0.12, 0.024], [0.3, 0.03], [0.5, 0.0275], [0.68, 0.026], [0.84, 0.0215], [0.95, 0.0165], [1, 0]]),
-  },
-  sit: {
-    spine: spineYZ([[0.008, -0.026], [0.022, -0.022], [0.045, -0.012], [0.067, 0.002], [0.086, 0.02], [0.099, 0.036], [0.105, 0.05]]),
-    radius: curve1([[0, 0], [0.03, 0.014], [0.12, 0.027], [0.3, 0.035], [0.5, 0.034], [0.68, 0.029], [0.84, 0.022], [0.95, 0.0165], [1, 0]]),
-  },
-};
-
-function buildBody(pose) {
-  const { spine, radius } = BODY[pose];
-  return loft({
-    spine,
-    rows: BODY_ROWS,
-    radial: 32,
-    radius: (t) => [radius(t) * 0.86, radius(t)],
-    color: (t, a) => {
-      const up = Math.cos(a);
-      const k = 0.88 + 0.24 * noise01(t * 40, up * 6, Math.sin(a) * 6);
-      // A soft, slightly ragged edge between the olive back and orange belly.
-      const edge = up + 0.12 * (noise01(t * 22, up * 5, Math.sin(a) * 5) - 0.5);
-      const belly = mixRGB(ORANGE, BUFF, smoothstep(0.55, 0.8, t));
-      let c = mixRGB(OLIVE.map((v) => v * k), belly, smoothstep(-0.18, -0.42, edge));
-      // Black stripe (summer coat) between back and belly, from elbow to haunch.
-      const stripe = smoothstep(0.26, 0.12, Math.abs(edge + 0.08)) * smoothstep(0.28, 0.38, t) * smoothstep(0.7, 0.58, t);
-      c = mixRGB(c, BLACK, stripe * 0.92);
-      return c;
-    },
-    furLen: (t, a) => (t > 0.85 ? 0.0032 : Math.cos(a) < -0.3 ? 0.0055 : 0.005),
-  }).geometry;
-}
-
-// ---------------------------------------------------------------------------
-// Legs and paws
-// ---------------------------------------------------------------------------
-
-/**
- * A paw with separate, arched, clawed toes, in its own frame: heel at the
- * origin, toes toward +z, back of the paw up (+y).
- */
-function buildPaw({ length, width, toes, toeLength }) {
-  const part = (points, radius, color, rows, radial = 8) =>
-    loft({ spine: spineYZ(points), rows, radial, radius, color: () => color, furLen: () => (color === CLAW ? 0 : 0.0007) }).geometry;
-  const solid = curve1([[0, 0], [0.12, 0.8], [0.7, 1], [1, 0]]);
-  const parts = [
-    part([[0.0036, -0.003], [0.0045, length * 0.45], [0.0032, length * 1.05]], (t) => [solid(t) * lerp(width * 0.62, width, t), solid(t) * 0.0031], FOOT, 12, 12),
-  ];
-  for (let i = 0; i < toes; i++) {
-    const u = (i / (toes - 1)) * 2 - 1; // -1..1 across the paw
-    const len = toeLength * (1 - 0.28 * u * u); // middle toes are longest
-    const toeR = curve1([[0, 0.7], [0.3, 1], [0.55, 0.85], [0.85, 0.95], [1, 0]]);
-    const toe = [
-      part([[0.0002, 0], [0.0018, len * 0.4], [-0.0012, len]], (t) => [toeR(t) * 0.0016, toeR(t) * 0.0015], FOOT, 10),
-      part([[-0.0006, len * 0.88], [-0.0002, len * 1.12], [-0.0024, len * 1.32]], (t) => [0.00065 * (1 - t), 0.0009 * (1 - t)], CLAW, 5, 6),
-    ];
-    const at = new THREE.Matrix4().makeRotationY(u * 0.38).setPosition(u * width * 0.86, 0.0031, length * (1 - 0.12 * u * u));
-    for (const g of toe) parts.push(place(g, at));
-  }
-  return mergeGeometries(parts);
-}
-
-/** Matrix that puts a paw at `heel`, toes along `forward`, back of the paw toward `back`. */
-function pawMatrix(heel, forward, back) {
-  const z = forward.clone().normalize();
-  const x = new THREE.Vector3().crossVectors(back, z).normalize();
-  const y = new THREE.Vector3().crossVectors(z, x);
-  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(heel);
-}
-
-// Leg shapes in body space, [y, z] from the hip or shoulder down to the wrist
-// or heel. x is the leg's distance from the midline there; `flare` moves it
-// outward per metre forward. `forward`/`back` orient the paw (x is outward).
-const LEGS = {
-  hind: {
-    paw: { length: 0.028, width: 0.0054, toes: 5, toeLength: 0.0145 },
-    run: {
-      x: 0.0165, flare: 0,
-      spine: [[0.064, -0.056], [0.054, -0.052], [0.036, -0.036], [0.024, -0.034], [0.015, -0.05], [0.006, -0.06]],
-      radius: curve1([[0, 0], [0.08, 0.012], [0.28, 0.0205], [0.5, 0.0135], [0.7, 0.006], [0.88, 0.0042], [1, 0.0036]]),
-      thickness: 0.62, heel: [0.0165, 0, -0.06], forward: [0.12, 0, 1], back: [0, 1, 0],
-    },
-    sit: {
-      x: 0.0225, flare: 0.08,
-      spine: [[0.046, -0.03], [0.04, -0.019], [0.032, 0.002], [0.024, 0.014], [0.012, 0.008], [0.005, -0.004]],
-      radius: curve1([[0, 0], [0.08, 0.013], [0.3, 0.0245], [0.55, 0.0165], [0.75, 0.0085], [0.9, 0.0048], [1, 0.0036]]),
-      thickness: 0.56, heel: [0.0225, 0, -0.004], forward: [0.2, 0, 1], back: [0, 1, 0],
-    },
-  },
-  fore: {
-    paw: { length: 0.0105, width: 0.0042, toes: 4, toeLength: 0.0098 },
-    run: {
-      x: 0.0145, flare: 0,
-      spine: [[0.06, 0.05], [0.05, 0.046], [0.032, 0.036], [0.018, 0.044], [0.005, 0.05]],
-      radius: curve1([[0, 0], [0.12, 0.0095], [0.35, 0.0095], [0.6, 0.0055], [0.85, 0.0036], [1, 0.0032]]),
-      thickness: 0.72, heel: [0.0145, 0, 0.049], forward: [0.08, 0, 1], back: [0, 1, 0],
-    },
-    sit: {
-      x: 0.0165, flare: 0.16,
-      spine: [[0.085, 0.018], [0.077, 0.024], [0.06, 0.036], [0.064, 0.05], [0.074, 0.066]],
-      radius: curve1([[0, 0], [0.12, 0.0105], [0.35, 0.0098], [0.6, 0.0055], [0.85, 0.0036], [1, 0.0032]]),
-      thickness: 0.72, heel: [0.0262, 0.0735, 0.0655], forward: [-0.3, 0.22, 1], back: [1, 0.35, 0.2],
-    },
-  },
-};
-
-/** One leg with its paw, hung from a hip or shoulder pivot that swings about x. */
-class SquirrelLeg extends THREE.Group {
-  /** @type {boolean} foreleg (true) or hind leg */
-  front;
-  /** @type {number} -1 or 1: which side of the body */
-  side;
-
-  constructor({ side, front, material }) {
-    super();
-    this.front = front;
-    this.side = side;
-    const spec = LEGS[front ? 'fore' : 'hind'];
-    this.position.set(0, ...spec.run.spine[1]);
-    const toPivot = new THREE.Matrix4().makeTranslation(0, -this.position.y, -this.position.z);
-    const geometry = inBothPoses((pose) => {
-      const s = spec[pose];
-      const limb = loft({
-        spine: spineYZ(s.spine),
-        rows: 26,
-        radial: 16,
-        radius: (t) => [s.radius(t) * lerp(s.thickness, 1, smoothstep(0.4, 0.8, t)), s.radius(t)],
-        color: (t, a) => {
-          // Outside of the leg like the back; inside and front edge orange.
-          const outward = Math.sin(a) * side;
-          const k = 0.88 + 0.24 * noise01(t * 14, outward * 4, Math.cos(a) * 4);
-          const olive = smoothstep(-0.05, 0.4, outward - 0.35 * Math.max(0, Math.cos(a))) * smoothstep(front ? 0.55 : 0.75, front ? 0.25 : 0.5, t);
-          return mixRGB(mixRGB(ORANGE, FOOT, smoothstep(0.6, 0.9, t)), OLIVE.map((v) => v * k), olive);
-        },
-        furLen: (t) => lerp(0.0045, 0.0009, smoothstep(0.35, 0.85, t)),
-      }).geometry;
-      // Out from the midline, flaring with distance forward of the hip.
-      const { x, flare } = s;
-      const out = new THREE.Matrix4().set(1, 0, side * flare, side * (x - flare * s.spine[0][1]), 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-      const mirrored = ([mx, y, z]) => v3(side * mx, y, z);
-      const paw = place(buildPaw(spec.paw), pawMatrix(mirrored(s.heel), mirrored(s.forward), mirrored(s.back)));
-      return place(mergeGeometries([place(limb, out), paw]), toPivot);
-    });
-    this.mesh = furMesh(geometry, 8, material);
-    this.add(this.mesh);
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Tail: a slim furred core with a plume of individual hairs. Each hair is
 // rusty brown at the root, black further out and pale at the tip, which gives
 // the dark tail with its light, see-through fringe.
@@ -444,14 +286,8 @@ function tailHairs(pose, core) {
 const SIT_TIME = 0.22; // s to sit up or drop back to all fours
 const GRIP_TIME = 0.2; // s to spread the legs and flatten against bark, or gather them again
 const CURL_TIME = 0.3; // s for the tail to curl up after a run
-const STRIDE = 0.42; // m covered by one bound
-const SPREAD = 0.5; // rad the legs splay sideways on a trunk
-const FLATTEN = 0.014; // m the body sinks to keep the splayed paws on the bark
-// Head position and pitch (nose down) in each pose.
-const HEAD_AT = {
-  run: { position: v3(0, 0.0785, 0.092), pitch: 0.1 },
-  sit: { position: v3(0, 0.108, 0.05), pitch: 0.3 },
-};
+const CONE_AT = v3(0, -0.0335, 0.0395); // the held cone, from the head
+const HEAD_PITCH = { run: 0.1, sit: 0.3 }; // rad, nose down
 
 /** Repeatable pseudo-random number, -1..1, for whole number n. */
 const hash = (n) => 2 * noise01(n * 7.31, n * 3.17, 0.5) - 1;
@@ -473,51 +309,40 @@ export class Squirrel extends THREE.Group {
   tail;
   /** @type {SquirrelHead} */
   head;
-  /** @type {SquirrelLeg[]} */
-  legs = [];
+  /** @type {SquirrelBody} */
+  body;
   /** @type {THREE.Mesh} a cone held in the forepaws while feeding (shown when perched) */
   heldCone;
   /** @type {THREE.Mesh[]} meshes whose fur shells are drawn only up close */
   furMeshes;
-  /** Holds every part, so the body can bounce, pitch and stretch over its feet. */
-  #rig = new THREE.Group();
-  /** Fur-material uniforms: 0 = on all fours, 1 = sitting up; and for the tail, 0 = trailing, 1 = curled up. */
-  #pose = { value: 0 };
+  /** Fur-material uniform for the tail: 0 = trailing, 1 = curled up. */
   #tailPose = { value: 0 };
-  /** Progress 0..1 (eased when used) of sitting up, gripping a trunk, and curling the tail. */
+  /** Progress 0..1 (eased when used) of sitting up, feeding, gripping a trunk, turning the hind feet back, and curling the tail. */
   #sitting = 0;
+  #feeding = 0;
   #gripping = 0;
+  #headDown = 0;
   #curling = 0;
   #lastTime = null;
 
   constructor() {
     super();
-    this.add(this.#rig);
-    const fur = (density, pose = this.#pose) => makeFurMaterial({ density, roughness: 1, pose });
-    const body = furMesh(inBothPoses(buildBody), 13, fur(1100));
-    this.#rig.add(body);
+    this.body = new SquirrelBody();
+    this.add(this.body);
 
-    this.tail = this.#buildTail(fur(650, this.#tailPose));
-    this.#rig.add(this.tail);
-
-    const legFur = fur(1100);
-    for (const side of [-1, 1]) {
-      for (const front of [false, true]) this.legs.push(new SquirrelLeg({ side, front, material: legFur }));
-    }
-    this.#rig.add(...this.legs);
+    this.tail = this.#buildTail(makeFurMaterial({ density: 650, roughness: 1, pose: this.#tailPose }));
+    this.add(this.tail);
 
     this.head = new SquirrelHead();
-    this.#rig.add(this.head);
+    this.add(this.head);
 
     this.heldCone = new THREE.Mesh(makeConeGeometry('close'), new THREE.MeshStandardMaterial({ color: 0x6b7733, roughness: 0.8, vertexColors: true }));
-    this.heldCone.position.set(0, 0.0745, 0.0895); // at the mouth, one paw on each end
     this.heldCone.rotation.order = 'ZYX'; // y turns it about its own length
     this.heldCone.rotation.z = Math.PI / 2; // held sideways, like corn on the cob
     this.heldCone.visible = false;
-    this.#rig.add(this.heldCone);
+    this.add(this.heldCone);
 
-    this.furMeshes = [body, this.tail.children[0], this.head.skin, ...this.legs.map((l) => l.mesh)];
-    this.#applyPose();
+    this.furMeshes = [this.tail.children[0], this.head.skin];
   }
 
   #buildTail(material) {
@@ -531,14 +356,6 @@ export class Squirrel extends THREE.Group {
     const run = build('run'), sit = build('sit');
     pivot.add(furMesh(addPose(run.core, sit.core), 8, material, addPose(run.hairs, sit.hairs)));
     return pivot;
-  }
-
-  /** Move the parts that aren't blended in the shader to match the pose. */
-  #applyPose() {
-    const k = this.#pose.value;
-    this.tail.position.lerpVectors(TAIL.run[0], TAIL.sit[0], k);
-    this.head.position.lerpVectors(HEAD_AT.run.position, HEAD_AT.sit.position, k);
-    this.head.rotation.x = lerp(HEAD_AT.run.pitch, HEAD_AT.sit.pitch, k);
   }
 
   /**
@@ -565,48 +382,45 @@ export class Squirrel extends THREE.Group {
     this.#lastTime = t;
     const toward = (value, on, time) => clamp(value + (on ? 1 : -1) * (dt >= 0 && dt < 0.5 ? dt / time : 1), 0, 1);
     this.#sitting = toward(this.#sitting, upright, SIT_TIME);
+    this.#feeding = toward(this.#feeding, feeding, SIT_TIME);
     this.#gripping = toward(this.#gripping, onTrunk, GRIP_TIME);
+    this.#headDown = toward(this.#headDown, activity === 'descend', GRIP_TIME);
     this.#curling = toward(this.#curling, stopped, CURL_TIME);
-    const sit = smoothstep(0, 1, this.#sitting), grip = smoothstep(0, 1, this.#gripping), curl = smoothstep(0, 1, this.#curling);
-    this.#pose.value = sit;
-    this.#tailPose.value = Math.max(sit, curl * 0.6);
-    this.#applyPose();
-
-    // Bounding: hind legs drive together while the forelegs reach, the body
-    // stretches out in the air, then bunches up as the hind feet swing past.
+    const [sit, feed, grip, headDown, curl] = [this.#sitting, this.#feeding, this.#gripping, this.#headDown, this.#curling].map((v) => smoothstep(0, 1, v));
     const run = smoothstep(0, 1.2, gait.speed) * (1 - sit);
-    const phase = (gait.s / STRIDE) * TAU;
-    const reach = Math.sin(phase); // 1 = stretched out, -1 = bunched up
-    this.#rig.position.y = run * (0.5 + 0.5 * reach) * lerp(0.022, 0.005, grip) - grip * FLATTEN * (1 - sit);
-    this.#rig.rotation.x = run * Math.cos(phase) * lerp(-0.13, -0.04, grip);
-    this.#rig.scale.set(1, 1 - 0.05 * run * reach, 1 + 0.09 * run * reach);
-    for (const l of this.legs) {
-      const swing = Math.sin(phase + l.side * 0.22) * (l.front ? -0.8 : lerp(0.85, 0.42, grip)); // shorter when splayed, so the thighs stay under the back
-      // Clinging still: forelegs reaching ahead, hind legs stretched out behind.
-      const cling = grip * (1 - run) * (l.front ? -0.3 : 0.35);
-      l.rotation.x = (run * swing + cling) * (1 - sit);
-      l.rotation.z = l.side * SPREAD * grip * (1 - sit);
-    }
+    const stride = gait.s / STRIDE, phase = stride * TAU;
+
+    // Watchful when stopped: head lifted clear of the bark on a trunk, most of
+    // all head-down. Feeding, it gnaws in short bursts and looks up between them.
+    const gnawing = feeding ? sit * Math.max(0, Math.sin(t * 1.7)) : 0;
+    const watch = curl * (feeding ? 0.25 * (1 - gnawing) : 1);
+    const lift = watch * (activity === 'descend' ? 0.5 : activity === 'climb' ? 0.25 : 0.05);
+    this.body.pose({ run, stride, sit, feed, grip, headDown, lift: lift * 0.5, breath: curl * Math.sin(t * 15) });
+
+    // Head: level and steady on the run.
+    this.head.position.copy(this.body.headAt);
+    this.head.rotation.set(
+      lerp(HEAD_PITCH.run, HEAD_PITCH.sit, sit) + gnawing * Math.sin(t * 26) * 0.025 - lift - watch * 0.1 * snapping(t, 0.83, 3),
+      watch * 0.5 * snapping(t, 0.7, 0),
+      watch * 0.12 * snapping(t, 0.7, 20),
+    );
 
     // Tail: streams behind on the run, curls up and flicks when stopped.
     const flick = tailFlick(t) * curl * (feeding ? 0.12 : 0.3);
+    this.#tailPose.value = Math.max(sit, curl * 0.6);
+    this.tail.position.copy(this.body.tailAt);
     this.tail.rotation.x = flick + run * (0.1 - 0.16 * Math.cos(phase - 0.9)) + grip * curl * 0.15;
     this.tail.rotation.y = curl * 0.12 * snapping(t, 1.7, 9) + run * 0.06 * Math.sin(phase * 0.5);
 
-    // Head: level and steady on the run; watchful when stopped, lifted clear of
-    // the bark on a trunk, most of all head-down.
-    const gnawing = feeding ? sit * Math.max(0, Math.sin(t * 1.7)) : 0; // in short bursts
-    const watch = curl * (feeding ? 0.25 * (1 - gnawing) : 1);
-    const lift = activity === 'descend' ? 0.55 : activity === 'climb' ? 0.25 : 0.05;
-    this.head.rotation.x += gnawing * Math.sin(t * 26) * 0.025 - watch * (lift + 0.1 * snapping(t, 0.83, 3)) - this.#rig.rotation.x * 0.7;
-    this.head.rotation.y = watch * 0.5 * snapping(t, 0.7, 0);
-    this.head.rotation.z = watch * 0.12 * snapping(t, 0.7, 20);
+    // A cone at the mouth, one paw on each end, turned between bites.
     this.heldCone.visible = awake && feeding && this.#sitting > 0.9;
-    this.heldCone.rotation.y = t * 0.8; // turned between bites
+    this.heldCone.position.copy(this.head.position).add(CONE_AT);
+    this.heldCone.rotation.y = t * 0.8;
   }
 
   /** Draw the fur shells (true) or only the skin and long hairs (false, far away). */
   setFurDetail(full) {
+    this.body.setFurDetail(full);
     for (const m of this.furMeshes) m.geometry.setDrawRange(0, full ? Infinity : m.geometry.userData.baseIndexCount);
   }
 }
