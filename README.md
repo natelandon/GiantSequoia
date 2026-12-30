@@ -23,6 +23,14 @@ A three.js teaching model of a giant sequoia (*Sequoiadendron giganteum*), based
     <td><a href="docs/screenshots/rings.jpg"><img src="docs/screenshots/rings.jpg" alt="Increment-core strip of tree rings with 1580 selected as a very narrow drought ring"></a><br><sub><b>Tree rings:</b> real NOAA data, here the 1580 drought ring</sub></td>
     <td><a href="docs/screenshots/tour.jpg"><img src="docs/screenshots/tour.jpg" alt="Guided tour stop 2, Armor Made of Bark, explaining bark thickness and fire resistance"></a><br><sub><b>Guided tour:</b> 10 stops, from bark and fire to roots and age</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/woodpecker.jpg"><img src="docs/screenshots/woodpecker.jpg" alt="A white-headed woodpecker flying past the trunk with its wings open, showing the white wing patches"></a><br><sub><b>White-headed woodpecker:</b> flying back down after a climb up the trunk</sub></td>
+    <td width="50%"><a href="docs/screenshots/squirrel.jpg"><img src="docs/screenshots/squirrel.jpg" alt="A Douglas squirrel climbing the bark, seen from the side"></a><br><sub><b>Douglas squirrel:</b> climbing the trunk to cut cones</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/ravens.jpg"><img src="docs/screenshots/ravens.jpg" alt="Two ravens seen from below against a blue sky"></a><br><sub><b>Ravens:</b> a pair flying together above the crown</sub></td>
+    <td width="50%"><a href="docs/screenshots/roots.jpg"><img src="docs/screenshots/roots.jpg" alt="The ground turned see-through to show wide, shallow roots spreading past a school bus"></a><br><sub><b>Root view:</b> the shallow, wide root system under the ground</sub></td>
+  </tr>
 </table>
 
 ## Run it
@@ -68,7 +76,7 @@ Click "Seasons & wildlife" in the toolbar, or the button on the *Where Sequoias 
 
 The animals climb along `trunkSurface()` in `src/tree.js`, the same function that builds the trunk mesh, so they stay on the bark. The squirrel's route is also measured against the trunk and limb meshes once at start-up, so its paws rest on the visible surface and it goes around the base of the limb it is heading for. Shared shader state lives in `src/seasonUniforms.js`; the sun path, sky and particles in `src/seasons.js`; the animals in `src/wildlife.js`. Closing the panel returns to the standard summer afternoon used by the tour, fire and rings views.
 
-Share links: `#season=winter&time=21` sets the season and hour (0–24), and `#animal=squirrel|woodpecker|beetle` finds an animal.
+Share links: `#season=winter&time=21` sets the season and hour (0–24), and `#animal=squirrel|woodpecker|beetle|raven` finds an animal.
 
 ## Grove map
 
