@@ -82,11 +82,14 @@ class FallingCones {
   }
 }
 
+const START_Y = 0.3; // m up the trunk where the squirrel's climb begins
+const HOP_TIME = 0.6; // s to hop between the trunk and the limb
+
 /**
  * The squirrel's path up the tree and out along one real limb of the crown.
  * Douglas squirrels harvest cones where they grow, at the branch tips, so the
- * route is: run across the ground, climb the trunk to the limb, run out along
- * the top of the limb to its foliage, cut cones there, then come back and run
+ * route is: run across the ground, climb the trunk beside the limb and over
+ * its base, run out along the top of the limb to its foliage, cut cones there, then come back and run
  * down the trunk head-first.
  */
 class SquirrelRoute {
@@ -95,46 +98,114 @@ class SquirrelRoute {
   // Timeline (s): ground, climb, out along the limb, feed, back, descend.
   static T = { climb: 8, out: 40, perch: 48, back: 62, descend: 70, loop: 100 };
 
-  constructor(limbs) {
+  /** @param {Sequoia} tree  the main tree, at its full (reference) size */
+  constructor({ limbs, trunkMesh, limbMesh }) {
     const facing = SquirrelRoute.FACING;
     const off = (az) => Math.abs(Math.atan2(Math.sin(az - facing), Math.cos(az - facing)));
     // The lowest limbs, choosing the one closest to the visitor's side of the tree.
     const low = [...limbs].sort((a, b) => a.y - b.y).slice(0, 8);
     this.limb = low.reduce((best, l) => (off(l.az) < off(best.az) ? l : best), low[0]);
-    // Where the limb emerges from the bark: the first point outside the trunk.
+    // Where the limb emerges from the bark: the first point with room to stand clear of the trunk.
     const { curve } = this.limb;
     this.u0 = 0;
     for (let u = 0; u <= 0.5; u += 0.01) {
       const c = curve.getPointAt(u);
-      if (Math.hypot(c.x, c.z) > trunkSurfaceRadius(this.limb.az, c.y) + 0.05) {
+      if (Math.hypot(c.x, c.z) > trunkSurfaceRadius(this.limb.az, c.y) + 0.3) {
         this.u0 = u;
         break;
       }
     }
-    this.theta = this.limb.az;
-    this.junction = this.onLimb(this.u0).pos;
+    // The meshes are faceted, so they differ from the ideal curves by a few cm
+    // and tilt sideways. Measure that once along the route, so the paws rest on
+    // the visible bark.
+    this.limbSurface = sampleSurface(limbMesh, (k) => this.#limbCrest(k));
+    this.#planClimb(limbs, trunkMesh);
+  }
+
+  /**
+   * Plan the way up the trunk: straight up beside the limb, then curving over
+   * its base to land on top, never through it. Works on the bark unrolled flat
+   * (x = metres around the trunk from the limb, y = height).
+   */
+  #planClimb(limbs, trunkMesh) {
+    const base = this.limb.curve.getPointAt(this.u0);
+    const r = this.radius(this.u0);
+    const R = trunkSurfaceRadius(this.limb.az, base.y);
+    const plan = (side, gap) => {
+      const x = side * (r + gap);
+      const turn = new THREE.Vector2(x, base.y + 0.3 * r);
+      const over = new THREE.QuadraticBezierCurve(turn, new THREE.Vector2(x, base.y + r + 0.3), new THREE.Vector2(0, base.y + r + 0.12));
+      return { theta: this.limb.az + x / R, turnY: turn.y, over };
+    };
+    const onBark = (x, y) => trunkSurfacePoint(this.limb.az + x / R, y, 0.05);
+    // Distance from the planned path to the nearest limb of any kind.
+    const clearance = ({ theta, turnY, over }) => {
+      const points = over.getPoints(12).map((p) => onBark(p.x, p.y));
+      for (let y = Math.max(START_Y, turnY - 8); y < turnY; y += 0.15) points.push(trunkSurfacePoint(theta, y, 0.05));
+      let nearest = Infinity;
+      for (const { curve, rb } of limbs) {
+        for (let u = 0; u <= 0.5; u += 0.02) {
+          const c = curve.getPointAt(u);
+          for (const p of points) nearest = Math.min(nearest, p.distanceTo(c) - limbRadius(rb, u));
+        }
+      }
+      return nearest;
+    };
+    const plans = [0.2, 0.35, 0.5, 0.8].flatMap((gap) => [plan(1, gap), plan(-1, gap)]).map((p) => ({ ...p, clear: clearance(p) }));
+    const best = plans.find((p) => p.clear > 0.1) ?? plans.reduce((a, b) => (b.clear > a.clear ? b : a));
+    this.theta = best.theta;
+    this.straight = best.turnY - START_Y;
+    this.climbLength = this.straight + best.over.getLength();
+    const ideal = (th, y) => ({ pos: trunkSurfacePoint(th, y), up: trunkNormal(th, y) });
+    const straightAt = (k) => ideal(this.theta, START_Y + k * k * this.straight); // samples closer together at the buttresses
+    const overAt = (k) => {
+      const p = best.over.getPointAt(k);
+      return ideal(this.limb.az + p.x / R, p.y);
+    };
+    this.straightPart = { at: straightAt, surface: sampleSurface(trunkMesh, straightAt) };
+    this.overPart = { at: overAt, surface: sampleSurface(trunkMesh, overAt) };
+  }
+
+  /** Point on the visible bark `s` metres along the climb, and the bark's normal. */
+  onTrunk(s) {
+    const over = s > this.straight;
+    const part = over ? this.overPart : this.straightPart;
+    const k = over ? Math.min(1, (s - this.straight) / (this.climbLength - this.straight)) : Math.sqrt(Math.max(0, s) / this.straight);
+    const { pos, up } = part.at(k);
+    const { lift, normal } = part.surface(k);
+    return { pos: pos.addScaledVector(up, lift), up: normal };
+  }
+
+  /** Bark point, normal and uphill direction `s` metres along the climb. */
+  climbAt(s) {
+    const a = this.onTrunk(Math.max(0, s - 0.06)).pos, b = this.onTrunk(Math.min(this.climbLength, s + 0.06)).pos;
+    return { ...this.onTrunk(s), uphill: b.sub(a).normalize() };
   }
 
   /** Limb radius at u (matches the tapered tube the limb is built from). */
   radius(u) {
-    const r0 = this.limb.rb;
-    return lerp(r0, r0 * 0.12, Math.pow(u, 0.8));
+    return limbRadius(this.limb.rb, u);
   }
 
-  /** Position on top of the limb at u, with the body's up and the limb's forward tangent. */
-  onLimb(u) {
+  /** Top of the ideal, round limb at u: position, up and forward tangent. */
+  #limbCrest(u) {
     const { curve } = this.limb;
     const tangent = curve.getTangentAt(u);
     const up = UP.clone().addScaledVector(tangent, -tangent.y).normalize();
-    const pos = curve.getPointAt(u).addScaledVector(up, this.radius(u) + 0.04);
-    return { pos, up, tangent };
+    return { pos: curve.getPointAt(u).addScaledVector(up, this.radius(u)), up, tangent };
+  }
+
+  /** Position on the visible bark on top of the limb at u, its normal and the limb's forward tangent. */
+  onLimb(u) {
+    const { pos, up, tangent } = this.#limbCrest(u);
+    const { lift, normal } = this.limbSurface(u);
+    return { pos: pos.addScaledVector(up, lift), up: normal, tangent };
   }
 
   /** Position, heading, body-up and activity at time t (s) within the loop. */
   pose(t) {
     const T = SquirrelRoute.T;
     const th = this.theta;
-    const top = this.junction.y;
     const pos = new THREE.Vector3(), fwd = new THREE.Vector3(), up = UP.clone();
     let state;
     if (t < T.climb) {
@@ -148,19 +219,32 @@ class SquirrelRoute {
       fwd.subVectors(end, start).setY(0).normalize();
     } else if (t < T.out) {
       state = 'climb';
-      const y = lerp(0.3, top, ease((t - T.climb) / (T.out - T.climb)));
-      pos.copy(trunkSurfacePoint(th, y, 0.06));
-      up.copy(trunkNormal(th, y));
-      fwd.copy(UP);
+      const c = this.climbAt(this.climbLength * ease((t - T.climb) / (T.out - T.climb)));
+      pos.copy(c.pos);
+      up.copy(c.up);
+      fwd.copy(c.uphill);
     } else if (t < T.perch || (t >= T.back && t < T.descend)) {
-      // Out along the top of the limb, then back.
+      // Hop from the trunk onto the limb and run out along its top, then back.
       state = 'ground';
       const going = t < T.perch;
-      const k = going ? (t - T.out) / (T.perch - T.out) : 1 - (t - T.back) / (T.descend - T.back);
-      const l = this.onLimb(lerp(this.u0, SquirrelRoute.OUT_TO, ease(k)));
+      const sinceTrunk = going ? t - T.out : T.descend - t; // s
+      const run = (going ? T.perch - T.out : T.descend - T.back) - HOP_TIME;
+      const l = this.onLimb(lerp(this.u0, SquirrelRoute.OUT_TO, ease(Math.max(0, sinceTrunk - HOP_TIME) / run)));
       pos.copy(l.pos);
       up.copy(l.up);
       fwd.copy(l.tangent).multiplyScalar(going ? 1 : -1);
+      if (sinceTrunk < HOP_TIME) {
+        const k = sinceTrunk / HOP_TIME;
+        const bark = this.climbAt(this.climbLength);
+        const arc = Math.sin(k * Math.PI);
+        pos.lerpVectors(bark.pos, l.pos, ease(k)).addScaledVector(bark.up, arc * 0.1);
+        pos.y += arc * 0.05;
+        // Turn in mid-air, so it lands already facing along the bark or the limb.
+        if (k < 0.6) {
+          up.copy(bark.up);
+          fwd.copy(bark.uphill).multiplyScalar(going ? 1 : -1);
+        }
+      }
     } else if (t < T.back) {
       // Feeding among the foliage at the branch tip, facing out along the limb.
       state = 'perch';
@@ -170,15 +254,44 @@ class SquirrelRoute {
       fwd.copy(l.tangent);
     } else {
       state = 'descend';
-      const y = lerp(top, 0.3, ease((t - T.descend) / (T.loop - T.descend)));
-      pos.copy(trunkSurfacePoint(th, y, 0.06));
-      up.copy(trunkNormal(th, y));
-      fwd.copy(DOWN); // squirrels run down head-first
+      const c = this.climbAt(this.climbLength * (1 - ease((t - T.descend) / (T.loop - T.descend))));
+      pos.copy(c.pos);
+      up.copy(c.up);
+      fwd.copy(c.uphill).negate(); // squirrels run down head-first
     }
     fwd.addScaledVector(up, -fwd.dot(up)).normalize(); // keep forward perpendicular to up
     return { pos, fwd, up, state };
   }
 }
+
+/**
+ * Measure how the visible surface of `mesh` differs from an ideal path along
+ * it. `ideal(k)`, k in 0..1, gives { pos, up }. Returns a function of k giving
+ * the interpolated { lift, normal }: metres to move along `up`, and the
+ * surface's normal there.
+ */
+function sampleSurface(mesh, ideal, count = 48) {
+  const REACH = 0.12; // m searched either side of the ideal point
+  mesh.updateWorldMatrix(true, false);
+  const ray = new THREE.Raycaster();
+  ray.far = REACH * 2;
+  const samples = Array.from({ length: count + 1 }, (_, i) => {
+    const { pos, up } = ideal(i / count);
+    ray.set(pos.addScaledVector(up, REACH), up.clone().negate());
+    const hit = ray.intersectObject(mesh, false)[0];
+    if (!hit) return { lift: 0, normal: up };
+    return { lift: REACH - hit.distance, normal: hit.face.normal.clone().transformDirection(mesh.matrixWorld) };
+  });
+  return (k) => {
+    const x = Math.min(1, Math.max(0, k)) * count;
+    const i = Math.min(count - 1, Math.floor(x));
+    const a = samples[i], b = samples[i + 1];
+    return { lift: lerp(a.lift, b.lift, x - i), normal: a.normal.clone().lerp(b.normal, x - i).normalize() };
+  };
+}
+
+/** Radius of a limb of base radius rb at u (matches the tapered tube it is built from). */
+const limbRadius = (rb, u) => lerp(rb, rb * 0.12, Math.pow(u, 0.8));
 
 /** Trunk surface radius at azimuth th and height y (distance from the axis). */
 function trunkSurfaceRadius(th, y) {
@@ -198,10 +311,11 @@ class SquirrelBehaviour {
   #route;
   #lastDropPhase = -1;
   #onLimb = false;
+  #lastTime = -Infinity;
 
-  constructor(parent, camera, limbs) {
+  constructor(parent, camera, tree) {
     this.#camera = camera;
-    this.#route = new SquirrelRoute(limbs);
+    this.#route = new SquirrelRoute(tree);
     parent.add(this.animal);
     this.#cones = new FallingCones(parent, this.animal.heldCone);
   }
@@ -215,7 +329,11 @@ class SquirrelBehaviour {
     const sp = this.#route.pose(st);
     this.#onLimb = st >= T.out && st < T.descend;
     sq.position.copy(sp.pos);
+    // Turn smoothly between headings; jump if the clock did.
+    const before = sq.quaternion.clone();
     orient(sq, sp.fwd, sp.up);
+    if (Math.abs(t - this.#lastTime) < 0.5) sq.quaternion.slerpQuaternions(before, sq.quaternion.clone(), 1 - Math.exp(-dt * 9));
+    this.#lastTime = t;
     sq.animate(t, sp.state, active);
     // Fur shells only when close enough to see them.
     sq.setFurDetail(this.#camera.position.distanceTo(sq.position) < FUR_LOD_DISTANCE);
@@ -223,7 +341,7 @@ class SquirrelBehaviour {
     // the forepaws, clear of the limb, and drift a little away from the tree.
     const dropPhase = sp.state === 'perch' ? Math.floor((st - T.perch) / 4.5) : -1;
     if (active && dropPhase >= 0 && dropPhase !== this.#lastDropPhase) {
-      const from = sp.pos.clone().addScaledVector(sp.fwd, 0.15).addScaledVector(sp.up, 0.05);
+      const from = sp.pos.clone().addScaledVector(sp.fwd, 0.09).addScaledVector(sp.up, 0.075);
       this.#cones.drop(from, outFromAxis(from).multiplyScalar(0.4));
     }
     this.#lastDropPhase = dropPhase;
@@ -231,7 +349,7 @@ class SquirrelBehaviour {
   }
 
   focusFrame() {
-    // On the trunk: ~2.5 m out on the open side, a little to one side so it
+    // On the trunk: under 1 m out on the open side, a little to one side so it
     // is seen in profile. On the limb: from above and to the side of the limb,
     // outside the foliage, looking down at the squirrel on the branch.
     // Recomputed every frame, so it stays right whatever the squirrel is doing.
@@ -239,9 +357,9 @@ class SquirrelBehaviour {
     const out = outFromAxis(p);
     const side = new THREE.Vector3(-out.z, 0, out.x);
     if (this.#onLimb) {
-      return { target: p, offset: side.multiplyScalar(2.2).addScaledVector(out, 0.8).add(new THREE.Vector3(0, 2.6, 0)) };
+      return { target: p, offset: side.multiplyScalar(0.78).addScaledVector(out, 0.28).add(new THREE.Vector3(0, 0.52, 0)) };
     }
-    return { target: p, offset: out.multiplyScalar(2.1).addScaledVector(side, 1.0).add(new THREE.Vector3(0, 0.55, 0)) };
+    return { target: p, offset: out.multiplyScalar(0.55).addScaledVector(side, 0.65).add(new THREE.Vector3(0, 0.25, 0)) };
   }
 }
 
@@ -398,10 +516,10 @@ class RavenFlock {
  * Add the wildlife to `scene`.
  * @returns {{ update(dt: number, elapsed: number): void, focus(name: string): ({ target: THREE.Vector3, offset: THREE.Vector3, still?: boolean } | null), animals: object, setDaylight(d: number): void }}
  */
-export function createWildlife({ scene, camera, beetleCone, limbs }) {
+export function createWildlife({ scene, camera, beetleCone, tree }) {
   const root = new THREE.Group();
   scene.add(root);
-  const squirrel = new SquirrelBehaviour(root, camera, limbs);
+  const squirrel = new SquirrelBehaviour(root, camera, tree);
   const woodpecker = new WoodpeckerBehaviour(root);
   const beetle = new BeetleBehaviour(root, beetleCone);
   const ravens = new RavenFlock(root, mulberry32(55));

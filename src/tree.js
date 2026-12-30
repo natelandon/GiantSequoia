@@ -17,6 +17,6 @@ export { Sequoia };
  */
 export function createSequoia({ detail = 'high' } = {}) {
   const tree = new Sequoia({ detail });
-  const { group, trunkGroup, crownGroup, juvenileGroup, rootsGroup, anchors, occluder, crownPoints, limbs } = tree;
-  return { group, trunkGroup, crownGroup, juvenileGroup, rootsGroup, anchors, setAge: (age) => tree.setAge(age), occluder, crownPoints, limbs };
+  const { group, trunkGroup, crownGroup, juvenileGroup, rootsGroup, anchors, occluder, crownPoints, limbs, trunkMesh, limbMesh } = tree;
+  return { group, trunkGroup, crownGroup, juvenileGroup, rootsGroup, anchors, setAge: (age) => tree.setAge(age), occluder, crownPoints, limbs, trunkMesh, limbMesh };
 }

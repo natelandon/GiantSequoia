@@ -141,8 +141,8 @@ export function loft({ spine, rows = 40, radial = 24, radius, color, furLen, com
 // (one draw call). Hair positions are hashed in the un-displaced position so
 // strands line up through the layers.
 // ---------------------------------------------------------------------------
-export function furGeometry(base, shells) {
-  const copies = [];
+export function furGeometry(base, shells, strands = null) {
+  const copies = strands ? [strands] : []; // first, so they are still drawn far away
   for (let k = 0; k <= shells; k++) {
     const g = base.clone();
     const n = g.attributes.position.count;
@@ -150,31 +150,100 @@ export function furGeometry(base, shells) {
     copies.push(g);
   }
   const merged = mergeGeometries(copies);
-  merged.userData.baseIndexCount = base.index.count; // draw only the skin when far away
+  // Draw only the skin (and any strands) when far away.
+  merged.userData.baseIndexCount = base.index.count + (strands ? strands.index.count : 0);
   return merged;
 }
 
-/** A furred mesh: shell-fur geometry over `base`, casting shadows. */
-export const furMesh = (base, shells, material) => shadowMesh(furGeometry(base, shells), material);
+/** A furred mesh: shell-fur geometry over `base` (plus optional long strands), casting shadows. */
+export const furMesh = (base, shells, material, strands = null) => shadowMesh(furGeometry(base, shells, strands), material);
 
-export function makeFurMaterial({ density = 260, roughness = 0.85 } = {}) {
+/**
+ * Long individual hairs (tail plume, ear tufts), as thin tapered ribbons drawn
+ * with the fur material. Each strand is { root, dir, bend, side, normal, len,
+ * width, colors }: it leaves `root` along `dir`, curves toward `bend`, and is
+ * coloured by four sRGB stops from root to tip. `side` is the ribbon's flat
+ * direction. Marked with aShell = -1 so the shader skips the shell-fur steps.
+ */
+export function strandGeometry(strands) {
+  const LEVELS = [[0, 1], [0.4, 0.95], [0.7, 0.8], [1, 0.25]]; // [distance along, relative width]
+  const pos = [], nor = [], idx = [];
+  const fur = { color: [], furLen: [], comb: [], frost: [] };
+  const p = new THREE.Vector3();
+  for (const s of strands) {
+    const first = pos.length / 3;
+    LEVELS.forEach(([u, w], level) => {
+      p.copy(s.root).addScaledVector(s.dir, u * s.len).addScaledVector(s.bend, u * u * s.len);
+      for (const e of [-1, 1]) {
+        const half = e * w * s.width * 0.5;
+        pos.push(p.x + s.side.x * half, p.y + s.side.y * half, p.z + s.side.z * half);
+        nor.push(s.normal.x, s.normal.y, s.normal.z);
+        pushSRGB(fur.color, s.colors[level]);
+        fur.furLen.push(0);
+        fur.comb.push(0, 0, 0);
+        fur.frost.push(0);
+      }
+    });
+    for (const [a, b, c] of [[0, 1, 2], [2, 1, 3], [2, 3, 4], [4, 3, 5], [4, 5, 6], [6, 5, 7]]) {
+      idx.push(first + a, first + b, first + c, first + a, first + c, first + b); // both sides
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  setFurAttributes(g, fur);
+  g.setAttribute('aShell', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(-1), 1));
+  g.setIndex(idx);
+  return g;
+}
+
+/**
+ * Give fur geometry `base` a second pose: `posed` is the same part (same
+ * vertex order) built in the other pose. The fur material blends between them
+ * by its `pose` uniform (0 = base, 1 = posed).
+ */
+export function addPose(base, posed) {
+  base.setAttribute('aPosePos', posed.attributes.position);
+  base.setAttribute('aPoseNormal', posed.attributes.normal);
+  base.setAttribute('aPoseComb', posed.attributes.aComb);
+  // Bounds that hold in either pose, so the part is never culled while visible.
+  base.computeBoundingBox();
+  base.boundingBox.union(new THREE.Box3().setFromBufferAttribute(posed.attributes.position));
+  return base;
+}
+
+/**
+ * Fur material. `density` is hairs per metre; `pose` is a shared { value }
+ * uniform that blends geometry prepared with addPose().
+ */
+export function makeFurMaterial({ density = 260, roughness = 0.85, pose = { value: 0 } } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side: THREE.FrontSide });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uDensity = { value: density };
+    shader.uniforms.uPose = pose;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
+        uniform float uPose;
         attribute float aShell; attribute float aFurLen; attribute vec3 aComb; attribute float aFrost;
+        attribute vec3 aPosePos; attribute vec3 aPoseNormal; attribute vec3 aPoseComb;
         varying float vShell; varying vec3 vBase; varying float vFrost; varying float vFurLen;`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        objectNormal = normalize(mix(objectNormal, aPoseNormal, uPose));`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        transformed = mix(transformed, aPosePos, uPose);
         vBase = position; vShell = aShell; vFrost = aFrost; vFurLen = aFurLen;
-        float h = aShell * aFurLen;
+        float h = max(aShell, 0.0) * aFurLen;
         // Push out along the normal; hairs bend toward the comb direction and droop slightly.
-        transformed += normal * h + aComb * h * aShell * 0.9 + vec3(0.0, -1.0, 0.0) * h * aShell * 0.2;`,
+        transformed += objectNormal * h + mix(aComb, aPoseComb, uPose) * h * aShell * 0.9 + vec3(0.0, -1.0, 0.0) * h * aShell * 0.2;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -199,11 +268,16 @@ export function makeFurMaterial({ density = 260, roughness = 0.85 } = {}) {
           float footprint = length(fwidth(cp));
           r = mix(r, 0.75 * (1.0 - vShell / len), smoothstep(0.6, 1.6, footprint));
           if (vShell > len || d > r) discard;
-          diffuseColor.rgb *= 0.78 + 0.44 * hash3(cell + 11.0);    // grizzled: each hair a little different
+          // Grizzled: dark hairs mixed with pale ochre-tipped ones (averages out far away).
+          float tick = mix(hash3(cell + 11.0), 0.5, smoothstep(0.6, 1.6, footprint));
+          diffuseColor.rgb *= mix(vec3(0.55), vec3(1.5, 1.42, 1.2), tick);
         }
-        // Roots are shaded by the coat above them; frosted tips on the tail fringe.
-        diffuseColor.rgb *= mix(0.38, 1.05, pow(vShell, 0.8));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.76, 0.72), vFrost * smoothstep(0.3, 0.8, vShell));`,
+        if (vShell > -0.5) { // long strands (-1) carry their own colours
+          // Roots are shaded by the coat above them; bare skin (paws, nose, lids) isn't.
+          float covered = smoothstep(0.0003, 0.0015, vFurLen);
+          diffuseColor.rgb *= mix(1.0, mix(0.38, 1.05, pow(max(vShell, 0.0), 0.8)), covered);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.72, 0.6), vFrost * smoothstep(0.5, 0.95, vShell));
+        }`,
       );
   };
   m.customProgramCacheKey = () => 'fur'; // density is a uniform: every fur material shares one shader
