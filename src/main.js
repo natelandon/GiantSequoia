@@ -14,6 +14,7 @@ import { createPostFX } from './postfx.js';
 import { HOTSPOTS } from './facts.js';
 import { createSeasons } from './seasons.js';
 import { createWildlife } from './wildlife.js';
+import { squirrelBodyReady } from './squirrelBody.js';
 import { createFire } from './fire.js';
 import { createCookie } from './rings.js';
 import { CameraDirector } from './app/CameraDirector.js';
@@ -89,6 +90,7 @@ const perf = new PerformanceMonitor(renderer, { onResize: () => fx.setSize(windo
 const seasons = createSeasons({ scene, renderer, camera, controls, ...lights, sunDir: SUN_DIR, raysScale: fx.raysScale, markShadowsDirty });
 // ?simt=45 starts the animal clock later (handy for screenshots of a given moment).
 let simTime = parseFloat(query.get('simt')) || 0;
+await squirrelBodyReady; // loads while the rest of the scene is built
 const wildlife = createWildlife({ scene, camera, beetleCone: scaleObjects.fallen.children[3], tree });
 wildlife.update(0, simTime); // place animals before any "find" link frames them
 
